@@ -1,3 +1,5 @@
+> Historical CE2 scope. For CE4 (8 December), see ce4-evaluation-guide.md; BillingSummary now uses permitted streams.
+
 # Syllabus scope: lectures 1-31
 
 Updated 25 November 2026 following the team's supplied course-plan screenshots.

@@ -35,7 +35,9 @@ public class CashierMenu extends MenuHandler {
         {"Create New Bill", "Scan items, discount, payment, invoice"},
         {"Search Product", "By ID or by name"},
         {"View Recent Bills", "Your latest bills"},
-        {"Logout", "Return to login"}
+        {"Logout", "Return to login"},
+        {"My Sales Summary", "All saved invoices issued by you"},
+        {"Export Invoice", "Save your invoice as a text file"}
     };
     private static final String[][] BILL_OPTIONS = {
         {"Add item", "Product ID and quantity"},
@@ -78,6 +80,8 @@ public class CashierMenu extends MenuHandler {
                 case 1: createNewBill(); break;
                 case 2: execute(new MenuAction() { public void run() throws Exception { searchProduct(); } }); break;
                 case 3: execute(new MenuAction() { public void run() throws Exception { viewRecentBills(); } }); break;
+                case 5: execute(new MenuAction() { public void run() throws Exception { showBillingSummary(); } }); break;
+                case 6: execute(new MenuAction() { public void run() throws Exception { exportInvoice(); } }); break;
                 default: {
                     auditLog.record(currentUser.getUsername(), "Logout");
                     running = false;
@@ -294,5 +298,35 @@ public class CashierMenu extends MenuHandler {
         if (!invoiceNo.isEmpty()) {
             error("Invoice " + invoiceNo + " is not in your recent list.");
         }
+    }
+
+    private List<Bill> savedBills() throws Exception {
+        List<Bill> bills = billRepository.loadAll();
+        if (!billRepository.getWarnings().isEmpty()) {
+            throw new InvalidInputException("Invoice history contains malformed rows; repair it before reporting/export.");
+        }
+        return bills;
+    }
+
+    private void showBillingSummary() throws Exception {
+        service.BillingSummary summary = new service.BillingSummary(savedBills(), currentUser.getUsername());
+        System.out.println("MY SALES SUMMARY (all saved invoices)");
+        System.out.println("Bills: " + summary.getCount());
+        System.out.println("Total: " + summary.getTotal().toPlainString());
+        System.out.println("Discount: " + summary.getDiscount().toPlainString());
+        System.out.println("Tax: " + summary.getTax().toPlainString());
+    }
+
+    private void exportInvoice() throws Exception {
+        String number = input.readNonBlank("Invoice number to export: ");
+        for (Bill bill : savedBills()) {
+            if (bill.getInvoiceNo().equalsIgnoreCase(number)
+                    && bill.getCashierName().equalsIgnoreCase(currentUser.getUsername())) {
+                java.nio.file.Path path = new service.InvoiceExporter(java.nio.file.Path.of("exports")).export(bill);
+                success("Invoice exported: " + path);
+                return;
+            }
+        }
+        throw new InvalidInputException("No saved invoice with that number belongs to you.");
     }
 }

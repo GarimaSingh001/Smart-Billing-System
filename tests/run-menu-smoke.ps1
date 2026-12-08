@@ -23,11 +23,14 @@ try {
     if ($bills.Count -ne 1 -or ($bills[0] -split ',')[8] -ne '124.74') { throw 'Expected one saved invoice for 124.74.' }
     Write-Output 'PASS: cashier login, percentage discount, change, invoice save and persisted stock.'
 
-    $history = @('1','cashier','cash123','3','SM-0001','4','2')
+    $history = @('1','cashier','cash123','3','SM-0001','5','6','SM-0001','4','2')
     $restart = (($history -join "`n") | & java -cp $classes Main 2>&1) -join "`n"
     if ($LASTEXITCODE -ne 0 -or $restart.Contains('[ERROR]') -or !$restart.Contains('SM-0001') -or !$restart.Contains('124.74')) {
         throw "Restart invoice lookup failed:`n$restart"
     }
+    if (!$restart.Contains('MY SALES SUMMARY') -or !$restart.Contains('Bills: 1')) { throw 'Summary menu failed.' }
+    if (!(Test-Path -LiteralPath (Join-Path $runDirectory 'exports/SM-0001.txt'))) { throw 'Export menu failed.' }
+    Write-Output 'PASS: CE4 summary and saved invoice export through cashier menu.'
     Write-Output 'PASS: a new application process reloads and prints the saved invoice.'
 
     $admin = @('1','admin','admin123','1','1','P999','Test Milk','2','10','3','2',

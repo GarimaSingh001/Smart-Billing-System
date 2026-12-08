@@ -256,3 +256,7 @@ The earlier demo instructions above are historical. No teammate class was remove
 
 Member C: CartItem, Cart, Bill, BillingService, Payment, CashPayment, UpiPayment,
 Discount, PercentageDiscount, FixedDiscount, InsufficientStockException.
+
+### CE4 - 8 December 2026
+
+Added BillingSummary and InvoiceExporter, integrated cashier options 5/6, and added meaningful error-path and real-menu tests. See ce4-evaluation-guide.md for new scope, rubric evidence and personal preparation. Member C now has 13 production types.
