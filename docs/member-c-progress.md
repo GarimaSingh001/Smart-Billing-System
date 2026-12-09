@@ -275,3 +275,9 @@ shutdown. The production class count stays the same.
 Converted product, user, and customer files to XML. Member C invoices remain
 in MySQL, and the normal launcher requires JDBC. The historical CSV notes above
 describe earlier versions. Existing MySQL snapshots remain readable.
+
+### All business records moved to MySQL
+
+The active application now stores users, products, customers, and invoices in
+MySQL. Local catalog data was migrated into the new tables. The earlier XML
+storage note describes the previous version.

@@ -8,21 +8,22 @@ Exactly two production classes were added to Member C: service.BillingSummary an
 The existing 11 are CartItem, Cart, Bill, BillingService, Payment, CashPayment, UpiPayment, Discount, PercentageDiscount, FixedDiscount and InsufficientStockException.
 ## JDBC update
 
-Run setup-mysql.ps1 once to create the local MySQL database and invoices table,
+Run setup-mysql.ps1 once to create the local MySQL database and invoice and catalog tables,
 then start the PowerShell launcher. Checkouts use a prepared INSERT and the
 invoice number primary key rejects duplicates. History, summary and sales
 reports read JDBC rows through ResultSet. The database preserves a versioned
-invoice snapshot with the original prices and exact totals. MySQL storage
-belongs to Member C. The admin report reads invoices through BillingService.
-Users, products and customers use XML. Invoice and stock writes are separate.
+invoice snapshot with the original prices and exact totals. Member C owns the
+invoice module. The admin report reads invoices through BillingService.
+JdbcCatalog reads and writes the users, products and customers tables. All
+three catalog writes commit together at logout or exit, separately from invoices.
 
 Multithreading is demonstrated by SessionMonitor. Main starts the daemon at login,
 the console and monitor share synchronized activity state. The monitor waits for
 activity or the idle deadline, and notifyAll signals activity or logout. Logout
 interrupts and joins the worker. BillingSummary uses lambdas and streams. Repository<T>,
-CsvFileRepository<T> and Main.loadSafely demonstrate generics.
+JdbcCatalog uses a generic table implementation with typed row mapping and prepared inserts.
 
-The earlier lecture-31 limit is superseded for CE4: BillingSummary demonstrates stream filter/map/reduce, a lambda and method references. Existing simple code remains readable. This project now demonstrates both JDBC and XML file handling.
+The earlier lecture-31 limit is superseded for CE4: BillingSummary demonstrates stream filter/map/reduce, a lambda and method references. Existing simple code remains readable. This project now demonstrates JDBC and text file export.
 
 ## Rubric evidence
 
@@ -32,7 +33,7 @@ The earlier lecture-31 limit is superseded for CE4: BillingSummary demonstrates 
 | Reliability/testing/quality | 4 | run-billing.ps1 and run-menu-smoke.ps1; invalid input, failed payment, overselling, save rollback, restart, exact totals, export errors |
 | GitHub/documentation/readiness | 4 | Source, README, this guide, test scripts, progress log and actual commits; no fabricated contributions |
 | Demonstration/explanation | 4 | Script below: sale, restart, report and export; expected numeric outputs |
-| Technical understanding/design | 4 | Encapsulation, Payment/Discount polymorphism, defensive Bill snapshots, collections, Repository<T>, exceptions, XML, streams and existing synchronized/thread code |
+| Technical understanding/design | 4 | Encapsulation, Payment/Discount polymorphism, defensive Bill snapshots, collections, Repository<T>, exceptions, JDBC, streams and existing synchronized/thread code |
 | Communication/individual understanding | 2 | Member C explains checkout order, decimal rounding, failures, streams and export choices in own words |
 
 ## Setup
@@ -53,7 +54,7 @@ Tests: .\tests\run-billing.ps1 then .\tests\run-menu-smoke.ps1 with the JDK bin 
 7. Logout 4 then exit 2. Restart, log in, choose 3 and enter the invoice number to prove persistence. Type next when older pages are available.
 8. Log in as admin/admin123. Option 1 manages products, option 2 manages stock (submenu 2 shows low stock), option 3 shows sales reports. Logout 5.
 9. Rejection examples: request more than available stock; tender 1 for a payable bill; export a nonexistent invoice. Show readable errors and verify no extra sale was recorded.
-Do not reset real project XML files for rehearsal. The automated menu test uses isolated temporary copies.
+Rehearse with test data. The automated menu test runs against a separate seeded MySQL schema.
 
 ## Architecture and data flow
 
@@ -62,7 +63,7 @@ CashierMenu -> Cart -> BillingService -> Payment -> BillRepository.
 BillingService checks all stock, calculates subtotal/discount/tax, constructs a snapshot, accepts payment, deducts stock and saves the invoice. A save failure restores in-memory stock. Only success clears the cart and advances the invoice counter.
 CashierMenu -> BillingService.loadInvoiceHistory -> BillingSummary -> read-only totals and paged results.
 CashierMenu -> own saved invoice -> InvoiceExporter -> existing InvoicePrinter.format -> UTF-8 text file.
-XML records: products contain ID/name/category/price/quantity/reorder level and optional expiry; users contain role and hashed credentials; customers contain identifying/contact fields; bills contain versioned totals and encoded item snapshots in MySQL. The setup initializes the MySQL schema.
+MySQL tables: products contain ID/name/category/price/quantity/reorder level and optional expiry; users contain role and hashed credentials; customers contain identifying/contact fields; bills contain versioned totals and encoded item snapshots in MySQL. The setup initializes the MySQL schema.
 
 ## Explain the two new classes
 
@@ -77,6 +78,6 @@ Tests are evidence of exercised cases, not a guarantee of every possible input o
 
 ## Limits and preparation still requiring you
 
-UPI is simulated. Category tax rates are samples. XML inventory and MySQL invoice writes are not a single crash-atomic transaction. Export is text, not PDF. SHA-256 credentials are prototype security. Existing synchronization is not a multi-terminal transaction system. File export is designed for a trusted local project directory.
-The circular requires significant personal contribution and warns against directly submitting AI-generated work without it. Review the code, choose and implement a meaningful improvement yourself, run and explain your own test cases, and record your real contribution. Practise explaining why BigDecimal, why XML, why defensive copies and why streams belong in a read-only report.
+UPI is simulated. Category tax rates are samples. inventory and invoice writes are not a single crash-atomic transaction. Export is text, not PDF. SHA-256 credentials are prototype security. Existing synchronization is not a multi-terminal transaction system. File export is designed for a trusted local project directory.
+The circular requires significant personal contribution and warns against directly submitting AI-generated work without it. Review the code, choose and implement a meaningful improvement yourself, run and explain your own test cases, and record your real contribution. Practise explaining why BigDecimal, why relational tables, why defensive copies and why streams belong in a read-only report.
 Team members must verify their own modules. Submit the GitHub link through the circular's form yourself; no form submission or attendance claim has been made by this tool.

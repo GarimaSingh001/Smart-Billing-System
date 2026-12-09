@@ -1,6 +1,5 @@
 import exception.AuthenticationException;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 import model.Bill;
@@ -9,10 +8,7 @@ import model.Product;
 import model.User;
 import repository.BillRepository;
 import repository.JdbcBillRepository;
-import repository.CustomerRepository;
-import repository.ProductRepository;
-import repository.PropertiesFileRepository;
-import repository.UserRepository;
+import repository.JdbcCatalog;
 import service.AuditLog;
 import service.AuthService;
 import service.BillingService;
@@ -36,9 +32,7 @@ public class Main {
     private final AuditLog auditLog = new AuditLog(200);
     private boolean exitSaveDone;
 
-    private final UserRepository userRepository = new UserRepository();
-    private final ProductRepository productRepository = new ProductRepository();
-    private final CustomerRepository customerRepository = new CustomerRepository();
+    private JdbcCatalog catalog;
 
     private AuthService authService;
     private Inventory inventory;
@@ -78,15 +72,18 @@ public class Main {
 
     private void loadData() throws IOException {
         String jdbcUrl = configuredJdbcUrl();
-        BillRepository billRepository = openInvoiceRepository(jdbcUrl);
-        System.out.println("[INFO] Invoice storage: " + (jdbcUrl.isEmpty() ? "XML (test mode)" : "JDBC (MySQL)"));
-        List<User> users = loadSafely("users", userRepository);
+        String username = databaseSetting("SUPERMART_MYSQL_USER");
+        String password = databaseSetting("SUPERMART_MYSQL_PASSWORD");
+        catalog = new JdbcCatalog(jdbcUrl, username, password);
+        BillRepository billRepository = new JdbcBillRepository(jdbcUrl, username, password);
+        int lastInvoiceNumber = billRepository.getLastInvoiceNumber();
+        System.out.println("[INFO] Storage: JDBC (MySQL)");
+        List<User> users = catalog.users().loadAll();
         if (users.isEmpty()) {
-            users = AuthService.demoUsers();
-            System.out.println("[INFO] No users found. Created demo accounts: admin/admin123 and cashier/cash123.");
+            throw new IOException("MySQL has no SuperMart users. Run setup-mysql.ps1 to prepare the catalog.");
         }
-        List<Product> products = loadSafely("products", productRepository);
-        List<Customer> customers = loadSafely("customers", customerRepository);
+        List<Product> products = catalog.products().loadAll();
+        List<Customer> customers = catalog.customers().loadAll();
 
         authService = new AuthService(users, auditLog);
         inventory = new Inventory();
@@ -97,38 +94,38 @@ public class Main {
         productService = new ProductService(inventory);
         inventoryService = new InventoryService(inventory);
         customerService = new CustomerService(customers);
-        billingService = new BillingService(inventory, billRepository.getLastInvoiceNumber(), billRepository);
+        billingService = new BillingService(inventory, lastInvoiceNumber, billRepository);
         System.out.printf("[INFO] Loaded %d user(s), %d product(s), %d customer(s).%n",
                 users.size(), products.size(), customers.size());
     }
 
-    private static String configuredJdbcUrl() {
-        return System.getProperty("supermart.jdbcUrl", "").trim();
+    private static String configuredJdbcUrl() throws IOException {
+        String url = System.getProperty("supermart.jdbcUrl", "").trim();
+        if (url.isEmpty()) {
+            throw new IOException("MySQL is required. Start SuperMart with run-console.ps1.");
+        }
+        return url;
     }
 
-    private static BillRepository openInvoiceRepository(String jdbcUrl) throws IOException {
-        if (jdbcUrl.isEmpty()) {
-            if (Boolean.getBoolean("supermart.testFileBills")) {
-                return new BillRepository();
-            }
-            throw new IOException("MySQL is required for invoices. Start SuperMart with run-console.ps1.");
-        }
-        String username = System.getenv("SUPERMART_MYSQL_USER");
-        String password = System.getenv("SUPERMART_MYSQL_PASSWORD");
-        if (username == null || password == null) {
+    private static String databaseSetting(String name) throws IOException {
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) {
             throw new IOException("Run setup-mysql.ps1, then start SuperMart with run-console.ps1.");
         }
-        return new JdbcBillRepository(jdbcUrl, username, password);
+        return value;
     }
 
     private static int checkDatabase() {
         try {
             String url = configuredJdbcUrl();
-            if (url.isEmpty()) {
-                throw new IOException("The database check requires a MySQL JDBC URL.");
-            }
-            List<Bill> bills = openInvoiceRepository(url).loadAll();
+            String username = databaseSetting("SUPERMART_MYSQL_USER");
+            String password = databaseSetting("SUPERMART_MYSQL_PASSWORD");
+            JdbcCatalog catalog = new JdbcCatalog(url, username, password);
+            List<Bill> bills = new JdbcBillRepository(url, username, password).loadAll();
             System.out.println("Connected to MySQL. Invoice SELECT succeeded.");
+            System.out.printf("Users: %d, products: %d, customers: %d%n",
+                    catalog.users().loadAll().size(), catalog.products().loadAll().size(),
+                    catalog.customers().loadAll().size());
             System.out.println("Saved invoices: " + bills.size());
             for (Bill bill : bills) {
                 System.out.printf("%s | %s | %s%n", bill.getInvoiceNo(),
@@ -139,15 +136,6 @@ public class Main {
             System.err.println("MySQL check failed: " + failure.getMessage());
             return 1;
         }
-    }
-
-    private <T> List<T> loadSafely(String label, PropertiesFileRepository<T> repository) throws IOException {
-        List<T> items = repository.loadAll();
-        if (!repository.getWarnings().isEmpty()) {
-            throw new IOException("Could not load all " + label + ": "
-                    + String.join("; ", repository.getWarnings()));
-        }
-        return new ArrayList<>(items);
     }
 
     // -------------------------------------------------------------------- login
@@ -238,9 +226,7 @@ public class Main {
             return; // nothing was loaded, so there is nothing to overwrite
         }
         try {
-            userRepository.saveAll(authService.getAllUsers());
-            productRepository.saveAll(inventory.getAll());
-            customerRepository.saveAll(customerService.getAllCustomers());
+            catalog.saveAll(authService.getAllUsers(), inventory.getAll(), customerService.getAllCustomers());
             if (announce) {
                 System.out.println("[INFO] All data saved.");
             }

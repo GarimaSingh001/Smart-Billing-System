@@ -1,6 +1,6 @@
 # SuperMart - Smart Billing System
 
-Java console supermarket project for CE4. JDK 21+, JDBC invoice storage and XML catalog data, Admin and Cashier roles.
+Java console supermarket project for CE4. JDK 21+, MySQL storage via JDBC for invoices, users, products and customers, Admin and Cashier roles.
 
 ## Run
 
@@ -11,14 +11,13 @@ powershell -ExecutionPolicy Bypass -File .\run-console.ps1
 ```
 
 The launcher downloads and verifies the pinned MySQL Connector/J driver on its first run.
-The launcher uses the local MySQL server on 127.0.0.1:3306.
-Run `.\setup-mysql.ps1` once with a local MySQL administrator password to create
-`supermart` and its `invoices` table. The setup creates a restricted
-application account and stores its credential encrypted for the current Windows
-user. For a different administrator use `.\setup-mysql.ps1 -AdminUser <name>`.
-Then run the launcher from PowerShell or the IntelliJ terminal. Products, users,
-and customers are stored in XML, using Java Properties with named fields.
-Existing MySQL invoices remain readable. The application does not read or write CSV files.
+The launcher uses local MySQL on 127.0.0.1:3306.
+Run `.\setup-mysql.ps1` once with a local MySQL administrator password. It creates
+the `supermart` database, grants a restricted application account access and loads
+the demo catalog on an empty installation. Repeat runs preserve existing rows.
+Use `.\setup-mysql.ps1 -AdminUser <name>` if your administrator is not root.
+The setup stores the application login as a Windows-encrypted local credential.
+The running application loads all business records directly through JDBC.
 For a direct IntelliJ Java configuration, add Connector/J to the module classpath,
 set the SUPERMART_MYSQL_USER and SUPERMART_MYSQL_PASSWORD environment variables
 locally, and set the VM option
@@ -34,8 +33,8 @@ Run this after the first-time setup:
 powershell -ExecutionPolicy Bypass -File .\run-console.ps1 -CheckDatabase
 ```
 
-The check connects through Connector/J, runs the invoice SELECT and prints each
-invoice number, date and total. Zero rows are valid on a fresh database. See the
+The check connects through Connector/J, verifies the catalog SELECTs, and prints
+each invoice number, date and total. Zero rows are valid on a fresh database. See the
 [MySQL practical walkthrough](docs/mysql-practical.md) for the Workbench steps
 and what to check if MySQL rejects the login.
 
@@ -49,8 +48,8 @@ cashier history) and InvoiceExporter (individual or batch UTF-8 exports).
 Cashier options 3, 5 and 6 demonstrate these. Type next to browse older invoices
 when more than ten are saved, or enter multiple invoice IDs in option 6.
 SessionMonitor uses timed wait and notifyAll to react to activity and logout.
-MySQL is owned by Member C's billing module. The Admin report consumes invoice
-records from BillingService. Product, user, and customer repositories use XML.
+Member C owns invoice storage and checkout. The shared JDBC catalog stores
+product, user and customer records. The Admin report reads invoices through BillingService.
 Member C has 13 production types; teammates' classes are retained.
 
 ## Tests
@@ -59,11 +58,10 @@ Use a JDK on PATH, then run:
 
 ```powershell
 .\tests\run-billing.ps1
-.\tests\run-menu-smoke.ps1
-.\tests\run-menu-smoke.ps1 -Jdbc # Requires an empty local supermart_test_* schema and test credentials
+.\tests\run-menu-smoke.ps1 # Requires a freshly seeded local supermart_test_* schema and test credentials
 ```
 
-The second script uses temporary XML copies, including a real application restart.
+The second script uses a separate MySQL test schema and exercises a real application restart.
 See [CE4 evaluation guide](docs/ce4-evaluation-guide.md) for rubric mapping, architecture,
 exact inputs, expected outputs, test evidence and individual preparation.
 See [progress log](docs/member-c-progress.md) for historical milestones.
@@ -73,15 +71,14 @@ streams, JDBC and file handling.
 ## Structure and ownership
 
 src/model: models; src/service: business logic; src/payment: payment/discount contracts;
-src/repository: XML and invoice persistence; src/ui: menus; src/util: shared helpers; tests: integration checks.
+src/repository: MySQL invoice and catalog persistence; src/ui: menus; src/util: shared helpers; tests: integration checks.
 A: users/security/menus. B: products/inventory. C: cart/billing/payments. D: customers/storage/reports.
 The original inventory service integration is shared work, not part of C's 13 types.
 
-Data lives in data/*.xml relative to the project root. Exports go to exports/ and are
-not committed. Preserve real data when pulling team updates.
+Business records live in MySQL. Exports go to exports/ and are not committed.
 
 ## Prototype limits
 
-UPI and tax rates are demonstrations; no real payment gateway. Invoice insertion and XML stock updates are separate writes. SHA-256 credential storage is prototype-only.
+UPI and tax rates are demonstrations; no real payment gateway. Invoices are saved immediately. Catalog changes are saved together in a transaction at logout or exit. These writes are separate. SHA-256 credential storage is prototype-only.
 Evaluation readiness
 also requires each member's personal contribution, understanding and live rehearsal.

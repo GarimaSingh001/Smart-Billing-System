@@ -1,26 +1,17 @@
-param([switch]$Jdbc)
-
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
 $classes = Join-Path $project 'out/billing'
 if (!(Test-Path -LiteralPath (Join-Path $classes 'Main.class'))) { throw 'Run tests/run-billing.ps1 first.' }
-$launch = @('-Dsupermart.testFileBills=true', '-cp', $classes, 'Main')
-if ($Jdbc) {
-    $jar = Join-Path $project 'lib/mysql-connector-j-9.7.0.jar'
-    if (!(Test-Path -LiteralPath $jar)) { throw 'Run run-console.ps1 once to install Connector/J.' }
-    $testUrl = $env:SUPERMART_MYSQL_TEST_URL
-    if ($testUrl -notmatch '^jdbc:mysql://(?:127\.0\.0\.1|localhost):[0-9]+/supermart_test_[a-z0-9]+(?:\?|$)') {
-        throw 'Set SUPERMART_MYSQL_TEST_URL to an empty local supermart_test_* schema and supply test credentials through the normal environment variables.'
-    }
-    $launch = @("-Dsupermart.jdbcUrl=$testUrl", '-cp', "$classes;$jar", 'Main')
+$jar = Join-Path $project 'lib/mysql-connector-j-9.7.0.jar'
+if (!(Test-Path -LiteralPath $jar)) { throw 'Run run-console.ps1 once to install Connector/J.' }
+$testUrl = $env:SUPERMART_MYSQL_TEST_URL
+if ($testUrl -notmatch '^jdbc:mysql://(?:127\.0\.0\.1|localhost):[0-9]+/supermart_test_[a-z0-9]+(?:\?|$)') {
+    throw 'Set SUPERMART_MYSQL_TEST_URL to a seeded local supermart_test_* schema with test credentials.'
 }
+$launch = @("-Dsupermart.jdbcUrl=$testUrl", '-cp', "$classes;$jar", 'Main')
 $temporaryRoot = [System.IO.Path]::GetTempPath()
 $runDirectory = Join-Path $temporaryRoot ('supermart-menu-' + [Guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path (Join-Path $runDirectory 'data') -Force | Out-Null
-Copy-Item -Path (Join-Path $project 'data/*.xml') -Destination (Join-Path $runDirectory 'data')
-# Only the isolated fixtures are changed; existing project XML data is never touched.
-$billFile = Join-Path $runDirectory 'data/bills.xml'
-if (Test-Path -LiteralPath $billFile) { Remove-Item -LiteralPath $billFile }
+New-Item -ItemType Directory -Path $runDirectory -Force | Out-Null
 Push-Location $runDirectory
 try {
     $cashier = @('1','cashier','cash123','1','1','P005','2','4','','2','10','1','200','4','2')
@@ -28,28 +19,18 @@ try {
     if ($LASTEXITCODE -ne 0 -or $sale.Contains('[ERROR]') -or !$sale.Contains('124.74') -or !$sale.Contains('75.26')) {
         throw "Cashier sale failed:`n$sale"
     }
-    $productsFile = Join-Path $runDirectory 'data/products.xml'
-    [xml]$storedProducts = Get-Content -LiteralPath $productsFile -Raw
-    $milkId = @($storedProducts.properties.entry | Where-Object { $_.key -like '*.id' -and $_.'#text' -eq 'P005' })[0]
-    $quantityKey = $milkId.key.Replace('.id', '.quantity')
-    $milk = $storedProducts.properties.entry | Where-Object { $_.key -eq $quantityKey }
-    if ($milk.'#text' -ne '58') { throw 'Cashier stock was not persisted.' }
-    if ($Jdbc) {
-        if (!$sale.Contains('Invoice storage: JDBC (MySQL)') -or (Test-Path -LiteralPath $billFile)) {
-            throw 'Expected a JDBC sale with no invoice file created.'
-        }
-    } elseif (!(Test-Path -LiteralPath $billFile)) {
-        throw 'Expected an invoice XML fixture in test mode.'
-    }
-    if (Get-ChildItem -LiteralPath (Join-Path $runDirectory 'data') -Filter '*.csv') {
-        throw 'SuperMart should not create CSV files.'
+    if (!$sale.Contains('Storage: JDBC (MySQL)') -or (Test-Path -LiteralPath 'data')) {
+        throw 'Expected MySQL checkout without local catalog or invoice files.'
     }
     Write-Output 'PASS: cashier login, percentage discount, change, invoice save and persisted stock.'
 
-    $history = @('1','cashier','cash123','3','SM-0001','5','6','sm-0001, SM-0001','4','2')
+    $history = @('1','cashier','cash123','3','SM-0001','2','1','P005','5','6','sm-0001, SM-0001','4','2')
     $restart = (($history -join "`n") | & java @launch 2>&1) -join "`n"
     if ($LASTEXITCODE -ne 0 -or $restart.Contains('[ERROR]') -or !$restart.Contains('SM-0001') -or !$restart.Contains('124.74')) {
         throw "Restart invoice lookup failed:`n$restart"
+    }
+    if ($restart -notmatch '(?m)P005[^\r\n]*\b58\b') {
+        throw "Expected MySQL product stock to reload at 58:`n$restart"
     }
     if (!$restart.Contains('MY SALES SUMMARY') -or !$restart.Contains('Bills: 1')) { throw 'Summary menu failed.' }
     if (!(Test-Path -LiteralPath (Join-Path $runDirectory 'exports/SM-0001.txt'))) { throw 'Export menu failed.' }
@@ -63,7 +44,12 @@ try {
     if ($LASTEXITCODE -ne 0 -or $management.Contains('[ERROR]') -or !$management.Contains('P999') -or !$management.Contains('124.74')) {
         throw "Admin flow failed:`n$management"
     }
-    if (Get-Content -LiteralPath $productsFile | Select-String -SimpleMatch '>P999</entry>') { throw 'Product deletion was not persisted.' }
+    $adminRestart = @('1','admin','admin123','1','2','1','6','5','2')
+    $catalog = (($adminRestart -join "`n") | & java @launch 2>&1) -join "`n"
+    if ($LASTEXITCODE -ne 0 -or $catalog.Contains('[ERROR]') -or !$catalog.Contains('P005') -or
+            $catalog.Contains('P999') -or (Test-Path -LiteralPath 'data')) {
+        throw "Expected persisted product deletion and no local data folder:`n$catalog"
+    }
     Write-Output 'PASS: admin add/update, low-stock report, receipt, availability, delete and sales report.'
 } finally {
     Pop-Location
