@@ -27,6 +27,20 @@ locally, and set the VM option
 
 Demo logins: admin / admin123, cashier / cash123. Credentials are for this prototype.
 
+## Verify MySQL using the JDBC practical
+
+Run this after the first-time setup:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run-console.ps1 -CheckDatabase
+```
+
+The check connects through Connector/J, runs the invoice SELECT and prints each
+invoice number, date and total. Zero rows are valid on a fresh database. If needed,
+the first successful run imports the existing invoice CSV once. See the
+[MySQL practical walkthrough](docs/mysql-practical.md) for the Workbench steps
+and what to check if MySQL rejects the login.
+
 ## Working features
 
 Login/roles, account management, product CRUD/search/sort, stock receipt/low-stock reporting,

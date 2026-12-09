@@ -1,6 +1,7 @@
-param([switch]$Csv)
+param([switch]$Csv, [switch]$CheckDatabase)
 
 $ErrorActionPreference = 'Stop'
+if ($Csv -and $CheckDatabase) { throw 'The database check requires MySQL mode.' }
 Push-Location $PSScriptRoot
 try {
     $jdk = 'C:\Program Files\Java\jdk-26\bin'
@@ -45,7 +46,9 @@ try {
             }
             $url = $env:SUPERMART_MYSQL_URL
             if (!$url) { $url = 'jdbc:mysql://127.0.0.1:3306/supermart?sslMode=REQUIRED' }
-            & $runtime "-Dsupermart.jdbcUrl=$url" -cp "out/console;$jar" Main
+            $appArgs = @()
+            if ($CheckDatabase) { $appArgs = @('--check-database') }
+            & $runtime "-Dsupermart.jdbcUrl=$url" -cp "out/console;$jar" Main @appArgs
         } finally {
             $env:SUPERMART_MYSQL_USER = $previousUser
             $env:SUPERMART_MYSQL_PASSWORD = $previousPassword

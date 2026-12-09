@@ -3,6 +3,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
+import model.Bill;
 import model.Customer;
 import model.Product;
 import model.User;
@@ -49,6 +50,10 @@ public class Main {
 
     /** Starts SuperMart. */
     public static void main(String[] args) {
+        if (args.length == 1 && "--check-database".equals(args[0])) {
+            System.exit(checkDatabase());
+            return;
+        }
         new Main().run();
     }
 
@@ -73,18 +78,8 @@ public class Main {
     // ------------------------------------------------------------------ startup
 
     private void loadData() throws IOException {
-        String jdbcUrl = System.getProperty("supermart.jdbcUrl", "").trim();
-        BillRepository csvBills = new BillRepository();
-        if (jdbcUrl.isEmpty()) {
-            billRepository = csvBills;
-        } else {
-            String username = System.getenv("SUPERMART_MYSQL_USER");
-            String password = System.getenv("SUPERMART_MYSQL_PASSWORD");
-            if (username == null || password == null) {
-                throw new IOException("Set up MySQL and start the application through run-console.ps1.");
-            }
-            billRepository = new JdbcBillRepository(jdbcUrl, username, password, csvBills);
-        }
+        String jdbcUrl = configuredJdbcUrl();
+        billRepository = openInvoiceRepository(jdbcUrl);
         System.out.println("[INFO] Invoice storage: " + (jdbcUrl.isEmpty() ? "CSV" : "JDBC (MySQL)"));
         List<User> users = loadSafely("users", userRepository);
         if (users.isEmpty()) {
@@ -106,6 +101,43 @@ public class Main {
         billingService = new BillingService(inventory, billRepository.getLastInvoiceNumber(), billRepository);
         System.out.printf("[INFO] Loaded %d user(s), %d product(s), %d customer(s).%n",
                 users.size(), products.size(), customers.size());
+    }
+
+    private static String configuredJdbcUrl() {
+        return System.getProperty("supermart.jdbcUrl", "").trim();
+    }
+
+    private static BillRepository openInvoiceRepository(String jdbcUrl) throws IOException {
+        BillRepository csvBills = new BillRepository();
+        if (jdbcUrl.isEmpty()) {
+            return csvBills;
+        }
+        String username = System.getenv("SUPERMART_MYSQL_USER");
+        String password = System.getenv("SUPERMART_MYSQL_PASSWORD");
+        if (username == null || password == null) {
+            throw new IOException("Run setup-mysql.ps1, then start SuperMart with run-console.ps1.");
+        }
+        return new JdbcBillRepository(jdbcUrl, username, password, csvBills);
+    }
+
+    private static int checkDatabase() {
+        try {
+            String url = configuredJdbcUrl();
+            if (url.isEmpty()) {
+                throw new IOException("The database check requires a MySQL JDBC URL.");
+            }
+            List<Bill> bills = openInvoiceRepository(url).loadAll();
+            System.out.println("Connected to MySQL. Invoice SELECT succeeded.");
+            System.out.println("Saved invoices: " + bills.size());
+            for (Bill bill : bills) {
+                System.out.printf("%s | %s | %s%n", bill.getInvoiceNo(),
+                        bill.getDateTime().toLocalDate(), bill.getTotal().toPlainString());
+            }
+            return 0;
+        } catch (IOException failure) {
+            System.err.println("MySQL check failed: " + failure.getMessage());
+            return 1;
+        }
     }
 
     private <T> List<T> loadSafely(String label, Repository<T> repository) {
