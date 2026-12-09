@@ -33,6 +33,21 @@ public class BillRepository extends CsvFileRepository<Bill> {
         appendLine(bill.toCsv());
     }
 
+    /** Validates CSV history and replaces it with the new invoice included. */
+    public void saveNewBill(Bill bill) throws IOException {
+        List<Bill> saved = loadAll();
+        if (!getWarnings().isEmpty()) {
+            throw new IOException("Invoice history contains malformed rows; repair it before checkout.");
+        }
+        for (Bill previous : saved) {
+            if (previous.getInvoiceNo().equals(bill.getInvoiceNo())) {
+                throw new IOException("Invoice number already exists; reload invoice history.");
+            }
+        }
+        saved.add(bill);
+        saveAll(saved);
+    }
+
     /** Returns the highest invoice number saved so far (0 if none), e.g. SM-0007 gives 7. */
     public int getLastInvoiceNumber() throws IOException {
         int max = 0;

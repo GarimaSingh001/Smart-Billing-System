@@ -100,17 +100,7 @@ public final class BillingService {
                 p.setQuantity(p.getQuantity() - line.getQuantity());
             }
             if (billRepository != null) {
-                List<Bill> saved = new ArrayList<>(billRepository.loadAll());
-                if (!billRepository.getWarnings().isEmpty()) {
-                    throw new java.io.IOException("Invoice history contains malformed rows; repair it before checkout.");
-                }
-                for (Bill existing : saved) {
-                    if (existing.getInvoiceNo().equals(bill.getInvoiceNo())) {
-                        throw new java.io.IOException("Invoice number already exists; reload invoice history.");
-                    }
-                }
-                saved.add(bill);
-                billRepository.saveAll(saved);
+                billRepository.saveNewBill(bill);
             }
         } catch (java.io.IOException e) {
             for (int i = 0; i < lines.size(); i++) { lines.get(i).getProduct().setQuantity(before.get(i)); }

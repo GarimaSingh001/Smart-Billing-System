@@ -6,7 +6,21 @@ Evaluation window: 14-18 December 2026. Source: university circular CUIET/CSE/AC
 
 Exactly two production classes were added to Member C: service.BillingSummary and service.InvoiceExporter. Member C now has 13 production types (including Payment and Discount interfaces). One new test class is test support, not a production feature.
 The existing 11 are CartItem, Cart, Bill, BillingService, Payment, CashPayment, UpiPayment, Discount, PercentageDiscount, FixedDiscount and InsufficientStockException.
-The earlier lecture-31 limit is superseded for CE4: BillingSummary demonstrates stream filter/map/reduce, a lambda and method references. Existing simple code remains readable. JDBC is optional in the rubric; CSV remains the chosen storage.
+## JDBC update
+
+Run the PowerShell launcher for H2 invoice storage. On first startup the existing
+bill CSV is imported once. Subsequent checkouts use a prepared INSERT and a primary
+key to reject duplicate invoice numbers. Invoice history, cashier summary and admin
+sales reports read JDBC rows through ResultSet. The database stores an invoice number
+and a versioned snapshot representing the original item prices and exact totals.
+User, product and customer files remain CSV. Invoice and stock writes are separate.
+
+Multithreading is demonstrated by SessionMonitor. Main starts the daemon at login,
+the console and monitor share synchronized activity state, and logout interrupts and
+joins the worker. BillingSummary uses lambdas and streams. Repository<T>,
+CsvFileRepository<T> and Main.loadSafely demonstrate generics.
+
+The earlier lecture-31 limit is superseded for CE4: BillingSummary demonstrates stream filter/map/reduce, a lambda and method references. Existing simple code remains readable. This project now demonstrates both JDBC and CSV.
 
 ## Rubric evidence
 
@@ -46,7 +60,7 @@ CashierMenu -> Cart -> BillingService -> Payment -> BillRepository.
 BillingService checks all stock, calculates subtotal/discount/tax, constructs a snapshot, accepts payment, deducts stock and saves the invoice. A save failure restores in-memory stock. Only success clears the cart and advances the invoice counter.
 CashierMenu -> savedBills (reject malformed rows) -> BillingSummary -> read-only totals.
 CashierMenu -> own saved invoice -> InvoiceExporter -> existing InvoicePrinter.format -> UTF-8 text file.
-CSV records: products contain ID/name/category/price/quantity/reorder level and optional expiry; users contain role and hashed credentials; customers contain identifying/contact fields; bills contain versioned totals and encoded item snapshots. No database or schema migration is needed.
+CSV records: products contain ID/name/category/price/quantity/reorder level and optional expiry; users contain role and hashed credentials; customers contain identifying/contact fields; bills contain versioned totals and encoded item snapshots. The launcher initializes the H2 schema and imports legacy bill history.
 
 ## Explain the two new classes
 

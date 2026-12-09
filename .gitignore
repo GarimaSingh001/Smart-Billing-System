@@ -35,3 +35,7 @@ demo-data/
 
 # Generated invoice exports
 exports/
+
+# Embedded H2 data
+data/*.mv.db
+data/*.trace.db

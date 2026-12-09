@@ -1,14 +1,23 @@
 # SuperMart - Smart Billing System
 
-Java console supermarket project for CE4. JDK 21+, CSV persistence, Admin and Cashier roles.
+Java console supermarket project for CE4. JDK 21+, JDBC invoice storage and CSV catalog data, Admin and Cashier roles.
 
 ## Run
 
-Open in IntelliJ and run Main with the project root as working directory, or use PowerShell:
+Use PowerShell from the project root:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run-console.ps1
 ```
+
+The launcher downloads and verifies the pinned H2 JDBC driver on its first run.
+It opens the local database at data/supermart.mv.db and imports existing
+data/bills.csv history once in a transaction. Product, user and customer records
+continue using CSV. Plain Main or the launcher with -Csv runs the legacy CSV mode.
+The two invoice stores do not synchronize after the initial import. Use JDBC mode
+consistently for the evaluation. An IntelliJ configuration can use the H2 jar in lib,
+project root as its working directory, and VM option
+`-Dsupermart.jdbcUrl=jdbc:h2:file:./data/supermart`.
 
 Demo logins: admin / admin123, cashier / cash123. Credentials are for this prototype.
 
@@ -28,6 +37,7 @@ Use a JDK on PATH, then run:
 ```powershell
 .\tests\run-billing.ps1
 .\tests\run-menu-smoke.ps1
+.\tests\run-menu-smoke.ps1 -Jdbc # After installing the driver through the launcher
 ```
 
 The second script uses temporary CSV copies, including a real application restart.
@@ -35,7 +45,7 @@ See [CE4 evaluation guide](docs/ce4-evaluation-guide.md) for rubric mapping, arc
 exact inputs, expected outputs, test evidence and individual preparation.
 See [progress log](docs/member-c-progress.md) for historical milestones.
 The earlier [lecture-31 scope](docs/lecture-31-scope.md) is historical; CE4 permits
-streams and file handling. The source audit permits streams in BillingSummary.
+streams, JDBC and file handling.
 
 ## Structure and ownership
 
@@ -49,7 +59,6 @@ not committed. Preserve real data when pulling team updates.
 
 ## Prototype limits
 
-UPI and tax rates are demonstrations; no real payment gateway. CSV files are not a
-crash-atomic database transaction. SHA-256 credential storage is prototype-only.
-JDBC remains future scope; the rubric accepts file handling. Evaluation readiness
+UPI and tax rates are demonstrations; no real payment gateway. Invoice insertion and CSV stock updates are separate writes. SHA-256 credential storage is prototype-only.
+Evaluation readiness
 also requires each member's personal contribution, understanding and live rehearsal.

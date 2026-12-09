@@ -7,6 +7,7 @@ import model.Customer;
 import model.Product;
 import model.User;
 import repository.BillRepository;
+import repository.JdbcBillRepository;
 import repository.CustomerRepository;
 import repository.ProductRepository;
 import repository.Repository;
@@ -37,7 +38,7 @@ public class Main {
     private final UserRepository userRepository = new UserRepository();
     private final ProductRepository productRepository = new ProductRepository();
     private final CustomerRepository customerRepository = new CustomerRepository();
-    private final BillRepository billRepository = new BillRepository();
+    private BillRepository billRepository;
 
     private AuthService authService;
     private Inventory inventory;
@@ -72,6 +73,10 @@ public class Main {
     // ------------------------------------------------------------------ startup
 
     private void loadData() throws IOException {
+        String jdbcUrl = System.getProperty("supermart.jdbcUrl", "").trim();
+        BillRepository csvBills = new BillRepository();
+        billRepository = jdbcUrl.isEmpty() ? csvBills : new JdbcBillRepository(jdbcUrl, csvBills);
+        System.out.println("[INFO] Invoice storage: " + (jdbcUrl.isEmpty() ? "CSV" : "JDBC (H2)"));
         List<User> users = loadSafely("users", userRepository);
         if (users.isEmpty()) {
             users = AuthService.demoUsers();
