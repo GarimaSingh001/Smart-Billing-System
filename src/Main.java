@@ -11,7 +11,7 @@ import repository.BillRepository;
 import repository.JdbcBillRepository;
 import repository.CustomerRepository;
 import repository.ProductRepository;
-import repository.Repository;
+import repository.PropertiesFileRepository;
 import repository.UserRepository;
 import service.AuditLog;
 import service.AuthService;
@@ -68,7 +68,7 @@ public class Main {
         } catch (ConsoleInput.InputClosedException e) {
             System.out.println("\n[INFO] Input closed. Shutting down.");
         } catch (IOException e) {
-            System.out.println("[ERROR] Could not load invoice history: " + e.getMessage());
+            System.out.println("[ERROR] Could not start SuperMart: " + e.getMessage());
         } finally {
             saveOnExit();
         }
@@ -79,7 +79,7 @@ public class Main {
     private void loadData() throws IOException {
         String jdbcUrl = configuredJdbcUrl();
         BillRepository billRepository = openInvoiceRepository(jdbcUrl);
-        System.out.println("[INFO] Invoice storage: " + (jdbcUrl.isEmpty() ? "CSV" : "JDBC (MySQL)"));
+        System.out.println("[INFO] Invoice storage: " + (jdbcUrl.isEmpty() ? "XML (test mode)" : "JDBC (MySQL)"));
         List<User> users = loadSafely("users", userRepository);
         if (users.isEmpty()) {
             users = AuthService.demoUsers();
@@ -107,16 +107,18 @@ public class Main {
     }
 
     private static BillRepository openInvoiceRepository(String jdbcUrl) throws IOException {
-        BillRepository csvBills = new BillRepository();
         if (jdbcUrl.isEmpty()) {
-            return csvBills;
+            if (Boolean.getBoolean("supermart.testFileBills")) {
+                return new BillRepository();
+            }
+            throw new IOException("MySQL is required for invoices. Start SuperMart with run-console.ps1.");
         }
         String username = System.getenv("SUPERMART_MYSQL_USER");
         String password = System.getenv("SUPERMART_MYSQL_PASSWORD");
         if (username == null || password == null) {
             throw new IOException("Run setup-mysql.ps1, then start SuperMart with run-console.ps1.");
         }
-        return new JdbcBillRepository(jdbcUrl, username, password, csvBills);
+        return new JdbcBillRepository(jdbcUrl, username, password);
     }
 
     private static int checkDatabase() {
@@ -139,13 +141,13 @@ public class Main {
         }
     }
 
-    private <T> List<T> loadSafely(String label, Repository<T> repository) {
-        try {
-            return new ArrayList<>(repository.loadAll());
-        } catch (IOException | RuntimeException e) {
-            System.out.println("[WARN] Could not load " + label + ": " + e.getMessage() + ". Starting empty.");
-            return new ArrayList<>();
+    private <T> List<T> loadSafely(String label, PropertiesFileRepository<T> repository) throws IOException {
+        List<T> items = repository.loadAll();
+        if (!repository.getWarnings().isEmpty()) {
+            throw new IOException("Could not load all " + label + ": "
+                    + String.join("; ", repository.getWarnings()));
         }
+        return new ArrayList<>(items);
     }
 
     // -------------------------------------------------------------------- login

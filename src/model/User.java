@@ -37,6 +37,11 @@ public abstract class User implements Comparable<User> {
         return role;
     }
 
+    /** Returns the hash for persistence, without exposing the original password. */
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
     /** Returns true when the plain password matches the stored SHA-256 hash. */
     public boolean checkPassword(String plain) {
         return PasswordUtil.verify(plain, passwordHash);

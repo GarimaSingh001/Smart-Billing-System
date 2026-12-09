@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<properties>
+  <comment>SuperMart records</comment>
+  <entry key="count">2</entry>
+  <entry key="0.id">C001</entry>
+  <entry key="0.name">Ravi Kumar</entry>
+  <entry key="0.phone">9876543210</entry>
+  <entry key="0.invoiceCount">0</entry>
+  <entry key="1.id">C002</entry>
+  <entry key="1.name">Simran Kaur</entry>
+  <entry key="1.phone">9812345678</entry>
+  <entry key="1.invoiceCount">0</entry>
+</properties>

@@ -6,7 +6,7 @@ module with Connector/J in lib/ and on the runtime classpath.
 1. In MySQL Workbench, open your existing local MySQL connection. The laptop's
    MySQL80 service listens on 127.0.0.1:3306.
 2. Open database/mysql-schema.sql using File > Open SQL Script, then run the
-   script. It creates supermart, invoices and invoice_migration. The setup launcher
+   script. It creates the supermart database and invoices table. The setup launcher
    also runs this SQL automatically if you prefer to do everything in one step.
 3. Double-click Setup MySQL.cmd in the IntelliJ project folder or run
    powershell -ExecutionPolicy Bypass -File .\setup-mysql.ps1 in a terminal.

@@ -6,7 +6,6 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import model.Bill;
@@ -18,38 +17,10 @@ public final class JdbcBillRepository extends BillRepository {
     private final String username;
     private final String password;
 
-    public JdbcBillRepository(String url, String username, String password, BillRepository legacy) throws IOException {
+    public JdbcBillRepository(String url, String username, String password) {
         this.url = url;
         this.username = username;
         this.password = password;
-        try (Connection connection = connect(); Statement sql = connection.createStatement()) {
-            connection.setAutoCommit(false);
-            // Claim the import using a primary key. The marker and invoices commit together.
-            try (ResultSet marker = sql.executeQuery("SELECT id FROM invoice_migration WHERE id = 1")) {
-                if (marker.next()) {
-                    connection.commit();
-                    return;
-                }
-            }
-            try {
-                sql.executeUpdate("INSERT INTO invoice_migration (id) VALUES (1)");
-                List<Bill> previous = legacy.loadAll();
-                if (!legacy.getWarnings().isEmpty()) {
-                    throw new IOException("Repair malformed legacy invoice rows before JDBC import.");
-                }
-                try (PreparedStatement insert = connection.prepareStatement(INSERT)) {
-                    for (Bill bill : previous) {
-                        insert(insert, bill);
-                    }
-                }
-                connection.commit();
-            } catch (IOException | SQLException | RuntimeException failure) {
-                rollback(connection, failure);
-                throw failure;
-            }
-        } catch (SQLException failure) {
-            throw new IOException("Could not initialize JDBC invoice storage: " + failure.getMessage(), failure);
-        }
     }
 
     private Connection connect() throws SQLException {

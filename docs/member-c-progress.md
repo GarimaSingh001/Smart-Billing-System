@@ -269,3 +269,9 @@ history has ten-item pages using sorted, skip and limit. Payment modes are
 deduplicated with distinct. Batch exports use StreamTokenizer and LinkedHashSet.
 The shared session monitor now uses timed wait and notifyAll for activity and
 shutdown. The production class count stays the same.
+
+### CSV-free project storage
+
+Converted product, user, and customer files to XML. Member C invoices remain
+in MySQL, and the normal launcher requires JDBC. The historical CSV notes above
+describe earlier versions. Existing MySQL snapshots remain readable.

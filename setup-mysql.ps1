@@ -25,7 +25,6 @@ try {
 
 CREATE USER IF NOT EXISTS 'supermart_app'@'127.0.0.1' IDENTIFIED BY '$password' REQUIRE SSL;
 GRANT SELECT, INSERT, DELETE ON supermart.invoices TO 'supermart_app'@'127.0.0.1';
-GRANT SELECT, INSERT ON supermart.invoice_migration TO 'supermart_app'@'127.0.0.1';
 "@
     $setupOutput = $sql | & $mysql @connection "--user=$AdminUser" 2>&1
     if ($LASTEXITCODE -ne 0) {
@@ -33,7 +32,7 @@ GRANT SELECT, INSERT ON supermart.invoice_migration TO 'supermart_app'@'127.0.0.
         throw "MySQL setup failed: $safeOutput"
     }
     $env:MYSQL_PWD = $password
-    & $mysql @connection '--user=supermart_app' --database=supermart --execute='SELECT COUNT(*) AS invoices FROM invoices; SELECT COUNT(*) AS migration_markers FROM invoice_migration;'
+    & $mysql @connection '--user=supermart_app' --database=supermart --execute='SELECT COUNT(*) AS invoices FROM invoices;'
     if ($LASTEXITCODE -ne 0) { throw 'Could not verify the supermart_app account and tables.' }
     Write-Host 'MySQL schema and account are ready. Start SuperMart with run-console.ps1.'
 } finally {

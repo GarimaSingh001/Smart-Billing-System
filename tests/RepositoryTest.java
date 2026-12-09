@@ -41,26 +41,26 @@ public class RepositoryTest {
     }
 
     private static void testSaveThenReloadProducts(Path dir) throws IOException {
-        ProductRepository repo = new ProductRepository(dir.resolve("p.csv").toString());
+        ProductRepository repo = new ProductRepository(dir.resolve("p.xml").toString());
         List<Product> list = new ArrayList<>();
         list.add(new Product("P1", "Rice", Category.GROCERY, new BigDecimal("50.00"), 10, 5));
         list.add(new Product("P2", "Milk", Category.DAIRY, new BigDecimal("30.00"), 3, 5));
         repo.saveAll(list);
         List<Product> back = repo.loadAll();
         check("products: save then reload gives same count", back.size() == 2);
-        check("products: reload gives identical CSV", back.get(0).toCsv().equals(list.get(0).toCsv())
+        check("products: reload preserves product fields", back.get(0).toCsv().equals(list.get(0).toCsv())
                 && back.get(1).toCsv().equals(list.get(1).toCsv()));
     }
 
     private static void testSaveThenReloadUsersAndCustomers(Path dir) throws IOException {
-        UserRepository ur = new UserRepository(dir.resolve("u.csv").toString());
+        UserRepository ur = new UserRepository(dir.resolve("u.xml").toString());
         List<User> users = List.of(User.fromCsv("U1,admin," + util.PasswordUtil.hash("admin123") + ",ADMIN"),
                 User.fromCsv("U2,cashier," + util.PasswordUtil.hash("cash123") + ",CASHIER"));
         ur.saveAll(users);
         List<User> ub = ur.loadAll();
         check("users: reload identical", ub.size() == 2 && ub.get(1).toCsv().equals(users.get(1).toCsv()));
 
-        CustomerRepository cr = new CustomerRepository(dir.resolve("c.csv").toString());
+        CustomerRepository cr = new CustomerRepository(dir.resolve("c.xml").toString());
         Customer c = new Customer("C001", "Ravi", "9876543210");
         c.addBillId("SM-0001");
         c.addBillId("SM-0002");
@@ -70,15 +70,23 @@ public class RepositoryTest {
     }
 
     private static void testMissingFileCreated(Path dir) throws IOException {
-        Path file = dir.resolve("sub/never-existed.csv");
+        Path file = dir.resolve("sub/never-existed.xml");
         ProductRepository repo = new ProductRepository(file.toString());
         check("missing file: loads as empty list", repo.loadAll().isEmpty());
         check("missing file: file now exists", Files.exists(file));
     }
 
     private static void testMalformedLineSkipped(Path dir) throws IOException {
-        Path file = dir.resolve("bad.csv");
-        Files.writeString(file, "P1,Rice,GROCERY,50.00,10,5\nTHIS IS GARBAGE\nP3,Tea,BEVERAGE,abc,1,1\nP4,Oil,GROCERY,120.00,8,3\n");
+        Path file = dir.resolve("bad.xml");
+        ProductRepository initial = new ProductRepository(file.toString());
+        initial.saveAll(List.of(
+                new Product("P1", "Rice", Category.GROCERY, new BigDecimal("50.00"), 10, 5),
+                new Product("P2", "Milk", Category.DAIRY, new BigDecimal("25.00"), 3, 1),
+                new Product("P3", "Tea", Category.BEVERAGE, new BigDecimal("10.00"), 1, 1),
+                new Product("P4", "Oil", Category.GROCERY, new BigDecimal("120.00"), 8, 3)));
+        String xml = Files.readString(file);
+        Files.writeString(file, xml.replace("key=\"1.category\"","key=\"1.unknown\"")
+                                   .replace(">10.00</entry>", ">abc</entry>"));
         ProductRepository repo = new ProductRepository(file.toString());
         List<Product> loaded = repo.loadAll();
         check("malformed: valid lines still loaded", loaded.size() == 2);
@@ -86,7 +94,7 @@ public class RepositoryTest {
     }
 
     private static void testBillsAndSalesReport(Path dir) throws IOException, InvalidInputException {
-        BillRepository repo = new BillRepository(dir.resolve("bills.csv").toString());
+        BillRepository repo = new BillRepository(dir.resolve("bills.xml").toString());
         Product rice = new Product("P1", "Rice", Category.GROCERY, new BigDecimal("500.00"), 10, 5);
         Product oil = new Product("P2", "Oil", Category.GROCERY, new BigDecimal("150.00"), 10, 5);
         Bill b1 = new Bill("SM-0001", LocalDateTime.of(2026, 11, 20, 10, 30), "cashier", "WALK-IN",

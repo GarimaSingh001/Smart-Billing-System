@@ -2,13 +2,14 @@ package repository;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Properties;
 import model.Bill;
 
-/** Stores finished bills in data/bills.csv; each bill is appended immediately. */
-public class BillRepository extends CsvFileRepository<Bill> {
-    /** Uses the default file data/bills.csv. */
+/** File-backed invoice repository used by isolated tests. */
+public class BillRepository extends PropertiesFileRepository<Bill> {
+    /** Uses the default file data/bills.xml. */
     public BillRepository() {
-        this("data/bills.csv");
+        this("data/bills.xml");
     }
 
     /** Uses a custom file path (handy for tests). */
@@ -18,22 +19,22 @@ public class BillRepository extends CsvFileRepository<Bill> {
 
     /** Parses a bill line (needs Bill.fromCsv from Member C). */
     @Override
-    protected Bill parse(String line) {
-        return Bill.fromCsv(line);
+    protected Bill readRecord(Properties fields, String key) {
+        return Bill.fromCsv(required(fields, key + "snapshot"));
     }
 
     /** Formats a bill line. */
     @Override
-    protected String format(Bill item) {
-        return item.toCsv();
+    protected void writeRecord(Properties fields, String key, Bill item) {
+        fields.setProperty(key + "snapshot", item.toCsv());
     }
 
     /** Saves one finished bill straight away by appending it to the file. */
     public void appendBill(Bill bill) throws IOException {
-        appendLine(bill.toCsv());
+        saveNewBill(bill);
     }
 
-    /** Validates CSV history and replaces it with the new invoice included. */
+    /** Validates file history and replaces it with the new invoice included. */
     public void saveNewBill(Bill bill) throws IOException {
         List<Bill> saved = loadAll();
         if (!getWarnings().isEmpty()) {

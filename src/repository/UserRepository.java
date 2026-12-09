@@ -1,28 +1,25 @@
 package repository;
 
+import java.util.Properties;
+import model.Role;
 import model.User;
 
-/** Stores users in data/users.csv using User.toCsv and User.fromCsv. */
-public class UserRepository extends CsvFileRepository<User> {
-    /** Uses the default file data/users.csv. */
-    public UserRepository() {
-        this("data/users.csv");
-    }
+/** Stores login accounts and password hashes in XML. */
+public class UserRepository extends PropertiesFileRepository<User> {
+    public UserRepository() { this("data/users.xml"); }
+    public UserRepository(String path) { super(path); }
 
-    /** Uses a custom file path (handy for tests). */
-    public UserRepository(String path) {
-        super(path);
-    }
-
-    /** Parses one line into a User. */
     @Override
-    protected User parse(String line) {
-        return User.fromCsv(line);
+    protected User readRecord(Properties fields, String key) {
+        return User.create(required(fields, key + "id"), required(fields, key + "name"),
+                required(fields, key + "hash"), Role.valueOf(required(fields, key + "role")));
     }
 
-    /** Formats a User as one line. */
     @Override
-    protected String format(User item) {
-        return item.toCsv();
+    protected void writeRecord(Properties fields, String key, User user) {
+        fields.setProperty(key + "id", user.getUserId());
+        fields.setProperty(key + "name", user.getUsername());
+        fields.setProperty(key + "hash", user.getPasswordHash());
+        fields.setProperty(key + "role", user.getRole().name());
     }
 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<properties>
+  <comment>SuperMart records</comment>
+  <entry key="count">2</entry>
+  <entry key="0.id">U001</entry>
+  <entry key="0.name">admin</entry>
+  <entry key="0.hash">240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9</entry>
+  <entry key="0.role">ADMIN</entry>
+  <entry key="1.id">U002</entry>
+  <entry key="1.name">cashier</entry>
+  <entry key="1.hash">c246650737293ddc18fc357393db78d1ecc9d1fd1af95469115e4a29f983359a</entry>
+  <entry key="1.role">CASHIER</entry>
+</properties>

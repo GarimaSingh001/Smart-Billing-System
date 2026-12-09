@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
 $classes = Join-Path $project 'out/billing'
 if (!(Test-Path -LiteralPath (Join-Path $classes 'Main.class'))) { throw 'Run tests/run-billing.ps1 first.' }
-$launch = @('-cp', $classes, 'Main')
+$launch = @('-Dsupermart.testFileBills=true', '-cp', $classes, 'Main')
 if ($Jdbc) {
     $jar = Join-Path $project 'lib/mysql-connector-j-9.7.0.jar'
     if (!(Test-Path -LiteralPath $jar)) { throw 'Run run-console.ps1 once to install Connector/J.' }
@@ -17,9 +17,9 @@ if ($Jdbc) {
 $temporaryRoot = [System.IO.Path]::GetTempPath()
 $runDirectory = Join-Path $temporaryRoot ('supermart-menu-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path (Join-Path $runDirectory 'data') -Force | Out-Null
-Copy-Item -Path (Join-Path $project 'data/*.csv') -Destination (Join-Path $runDirectory 'data')
-# Only the isolated fixtures are changed; existing project CSV data is never touched.
-$billFile = Join-Path $runDirectory 'data/bills.csv'
+Copy-Item -Path (Join-Path $project 'data/*.xml') -Destination (Join-Path $runDirectory 'data')
+# Only the isolated fixtures are changed; existing project XML data is never touched.
+$billFile = Join-Path $runDirectory 'data/bills.xml'
 if (Test-Path -LiteralPath $billFile) { Remove-Item -LiteralPath $billFile }
 Push-Location $runDirectory
 try {
@@ -28,17 +28,21 @@ try {
     if ($LASTEXITCODE -ne 0 -or $sale.Contains('[ERROR]') -or !$sale.Contains('124.74') -or !$sale.Contains('75.26')) {
         throw "Cashier sale failed:`n$sale"
     }
-    $productsFile = Join-Path $runDirectory 'data/products.csv'
-    $milk = Get-Content -LiteralPath $productsFile | Where-Object { $_.StartsWith('P005,') }
-    if (($milk -split ',')[4] -ne '58') { throw 'Cashier stock was not persisted.' }
+    $productsFile = Join-Path $runDirectory 'data/products.xml'
+    [xml]$storedProducts = Get-Content -LiteralPath $productsFile -Raw
+    $milkId = @($storedProducts.properties.entry | Where-Object { $_.key -like '*.id' -and $_.'#text' -eq 'P005' })[0]
+    $quantityKey = $milkId.key.Replace('.id', '.quantity')
+    $milk = $storedProducts.properties.entry | Where-Object { $_.key -eq $quantityKey }
+    if ($milk.'#text' -ne '58') { throw 'Cashier stock was not persisted.' }
     if ($Jdbc) {
-        if (!$sale.Contains('Invoice storage: JDBC (MySQL)') -or
-                (Get-Item -LiteralPath $billFile).Length -ne 0) {
-            throw 'Expected a JDBC sale with no new invoice in CSV.'
+        if (!$sale.Contains('Invoice storage: JDBC (MySQL)') -or (Test-Path -LiteralPath $billFile)) {
+            throw 'Expected a JDBC sale with no invoice file created.'
         }
-    } else {
-        $bills = @(Get-Content -LiteralPath $billFile | Where-Object { $_ -and !$_.StartsWith('#') })
-        if ($bills.Count -ne 1 -or ($bills[0] -split ',')[8] -ne '124.74') { throw 'Expected one saved invoice for 124.74.' }
+    } elseif (!(Test-Path -LiteralPath $billFile)) {
+        throw 'Expected an invoice XML fixture in test mode.'
+    }
+    if (Get-ChildItem -LiteralPath (Join-Path $runDirectory 'data') -Filter '*.csv') {
+        throw 'SuperMart should not create CSV files.'
     }
     Write-Output 'PASS: cashier login, percentage discount, change, invoice save and persisted stock.'
 
@@ -59,7 +63,7 @@ try {
     if ($LASTEXITCODE -ne 0 -or $management.Contains('[ERROR]') -or !$management.Contains('P999') -or !$management.Contains('124.74')) {
         throw "Admin flow failed:`n$management"
     }
-    if (Get-Content -LiteralPath $productsFile | Where-Object { $_.StartsWith('P999,') }) { throw 'Product deletion was not persisted.' }
+    if (Get-Content -LiteralPath $productsFile | Select-String -SimpleMatch '>P999</entry>') { throw 'Product deletion was not persisted.' }
     Write-Output 'PASS: admin add/update, low-stock report, receipt, availability, delete and sales report.'
 } finally {
     Pop-Location

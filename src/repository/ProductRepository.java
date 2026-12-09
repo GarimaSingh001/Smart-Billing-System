@@ -1,28 +1,42 @@
 package repository;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Properties;
+import model.Category;
+import model.PerishableProduct;
 import model.Product;
 
-/** Stores products in data/products.csv using Product.toCsv and Product.fromCsv. */
-public class ProductRepository extends CsvFileRepository<Product> {
-    /** Uses the default file data/products.csv. */
-    public ProductRepository() {
-        this("data/products.csv");
-    }
+/** Stores the product catalog in XML, including optional expiry dates. */
+public class ProductRepository extends PropertiesFileRepository<Product> {
+    public ProductRepository() { this("data/products.xml"); }
+    public ProductRepository(String path) { super(path); }
 
-    /** Uses a custom file path (handy for tests). */
-    public ProductRepository(String path) {
-        super(path);
-    }
-
-    /** Parses one line into a Product. */
     @Override
-    protected Product parse(String line) {
-        return Product.fromCsv(line);
+    protected Product readRecord(Properties fields, String key) {
+        String id = required(fields, key + "id");
+        String name = required(fields, key + "name");
+        Category category = Category.valueOf(required(fields, key + "category"));
+        BigDecimal price = new BigDecimal(required(fields, key + "price"));
+        int quantity = Integer.parseInt(required(fields, key + "quantity"));
+        int reorder = Integer.parseInt(required(fields, key + "reorder"));
+        String expiry = fields.getProperty(key + "expiry");
+        if (expiry != null) {
+            return new PerishableProduct(id, name, category, price, quantity, reorder, LocalDate.parse(expiry));
+        }
+        return new Product(id, name, category, price, quantity, reorder);
     }
 
-    /** Formats a Product as one line. */
     @Override
-    protected String format(Product item) {
-        return item.toCsv();
+    protected void writeRecord(Properties fields, String key, Product product) {
+        fields.setProperty(key + "id", product.getProductId());
+        fields.setProperty(key + "name", product.getName());
+        fields.setProperty(key + "category", product.getCategory().name());
+        fields.setProperty(key + "price", product.getPrice().toPlainString());
+        fields.setProperty(key + "quantity", Integer.toString(product.getQuantity()));
+        fields.setProperty(key + "reorder", Integer.toString(product.getReorderLevel()));
+        if (product instanceof PerishableProduct) {
+            fields.setProperty(key + "expiry", ((PerishableProduct) product).getExpiryDate().toString());
+        }
     }
 }

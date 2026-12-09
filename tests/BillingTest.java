@@ -78,11 +78,13 @@ public class BillingTest {
         String row = bill.toCsv();
         check(!row.contains("\n") && row.equals(Bill.fromCsv(row).toCsv()), "CSV round trip with special text");
         Path directory = Files.createTempDirectory("billing-test-");
-        BillRepository repo = new BillRepository(directory.resolve("bills.csv").toString());
+        BillRepository repo = new BillRepository(directory.resolve("bills.xml").toString());
         repo.appendBill(bill);
         check(repo.getLastInvoiceNumber() == 8, "Persisted invoice counter");
         expect("945.00", repo.loadAll().get(0).getTotal());
-        Files.writeString(repo.getFile(), "bad row\n", java.nio.file.StandardOpenOption.APPEND);
+        String invoices = Files.readString(repo.getFile());
+        Files.writeString(repo.getFile(), invoices.replace("key=\"count\">1", "key=\"count\">2")
+                .replace("</properties>", "<entry key=\"1.snapshot\">bad row</entry></properties>"));
         check(repo.loadAll().size() == 1 && repo.getWarnings().size() == 1, "Malformed invoice skipped");
         BillingService restarted = new BillingService(products, repo.getLastInvoiceNumber());
         cart.addItem(milk, 1);
@@ -115,7 +117,7 @@ public class BillingTest {
         Path blockedFile = directory.resolve("blocked");
         Files.writeString(blockedFile, "not a directory");
         BillingService failingSave = new BillingService(products, 20,
-                new BillRepository(blockedFile.resolve("bills.csv").toString()));
+                new BillRepository(blockedFile.resolve("bills.xml").toString()));
         Cart retry = new Cart(); retry.addItem(milk, 1);
         int beforeSave = milk.getQuantity();
         rejects(new Attempt() {
@@ -125,7 +127,7 @@ public class BillingTest {
             }
         });
         check(milk.getQuantity() == beforeSave && !retry.isEmpty(), "Save failure restores stock and keeps cart");
-        BillRepository savedRepo = new BillRepository(directory.resolve("checkout.csv").toString());
+        BillRepository savedRepo = new BillRepository(directory.resolve("checkout.xml").toString());
         BillingService persistent = new BillingService(products, 0, savedRepo);
         Bill persisted = persistent.checkout(retry, "cashier", "C1", none(), new UpiPayment("a@b"));
         check(savedRepo.loadAll().get(0).toCsv().equals(persisted.toCsv()), "Checkout saves invoice before returning");
