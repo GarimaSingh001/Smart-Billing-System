@@ -6,9 +6,13 @@ $classes = Join-Path $project 'out/billing'
 if (!(Test-Path -LiteralPath (Join-Path $classes 'Main.class'))) { throw 'Run tests/run-billing.ps1 first.' }
 $launch = @('-cp', $classes, 'Main')
 if ($Jdbc) {
-    $jar = Join-Path $project 'lib/h2-2.4.240.jar'
-    if (!(Test-Path -LiteralPath $jar)) { throw 'Run run-console.ps1 once to install H2.' }
-    $launch = @('-Dsupermart.jdbcUrl=jdbc:h2:file:./data/supermart', '-cp', "$classes;$jar", 'Main')
+    $jar = Join-Path $project 'lib/mysql-connector-j-9.7.0.jar'
+    if (!(Test-Path -LiteralPath $jar)) { throw 'Run run-console.ps1 once to install Connector/J.' }
+    $testUrl = $env:SUPERMART_MYSQL_TEST_URL
+    if ($testUrl -notmatch '^jdbc:mysql://(?:127\.0\.0\.1|localhost):[0-9]+/supermart_test_[a-z0-9]+(?:\?|$)') {
+        throw 'Set SUPERMART_MYSQL_TEST_URL to an empty local supermart_test_* schema and supply test credentials through the normal environment variables.'
+    }
+    $launch = @("-Dsupermart.jdbcUrl=$testUrl", '-cp', "$classes;$jar", 'Main')
 }
 $temporaryRoot = [System.IO.Path]::GetTempPath()
 $runDirectory = Join-Path $temporaryRoot ('supermart-menu-' + [Guid]::NewGuid().ToString('N'))
@@ -28,8 +32,7 @@ try {
     $milk = Get-Content -LiteralPath $productsFile | Where-Object { $_.StartsWith('P005,') }
     if (($milk -split ',')[4] -ne '58') { throw 'Cashier stock was not persisted.' }
     if ($Jdbc) {
-        if (!$sale.Contains('Invoice storage: JDBC (H2)') -or
-                !(Test-Path -LiteralPath 'data/supermart.mv.db') -or
+        if (!$sale.Contains('Invoice storage: JDBC (MySQL)') -or
                 (Get-Item -LiteralPath $billFile).Length -ne 0) {
             throw 'Expected a JDBC sale with no new invoice in CSV.'
         }

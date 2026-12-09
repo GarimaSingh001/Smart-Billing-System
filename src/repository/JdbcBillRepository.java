@@ -11,17 +11,18 @@ import java.util.ArrayList;
 import java.util.List;
 import model.Bill;
 
-/** Stores complete invoice snapshots in embedded H2. */
+/** Stores complete invoice snapshots in MySQL. */
 public final class JdbcBillRepository extends BillRepository {
     private static final String INSERT = "INSERT INTO invoices (invoice_no, snapshot) VALUES (?, ?)";
     private final String url;
+    private final String username;
+    private final String password;
 
-    public JdbcBillRepository(String url, BillRepository legacy) throws IOException {
+    public JdbcBillRepository(String url, String username, String password, BillRepository legacy) throws IOException {
         this.url = url;
+        this.username = username;
+        this.password = password;
         try (Connection connection = connect(); Statement sql = connection.createStatement()) {
-            sql.executeUpdate("CREATE TABLE IF NOT EXISTS invoices "
-                    + "(invoice_no VARCHAR(100) PRIMARY KEY, snapshot CLOB NOT NULL)");
-            sql.executeUpdate("CREATE TABLE IF NOT EXISTS invoice_migration (id INT PRIMARY KEY)");
             connection.setAutoCommit(false);
             // Claim the import using a primary key. The marker and invoices commit together.
             try (ResultSet marker = sql.executeQuery("SELECT id FROM invoice_migration WHERE id = 1")) {
@@ -52,7 +53,7 @@ public final class JdbcBillRepository extends BillRepository {
     }
 
     private Connection connect() throws SQLException {
-        return DriverManager.getConnection(url, "sa", "");
+        return DriverManager.getConnection(url, username, password);
     }
 
     @Override

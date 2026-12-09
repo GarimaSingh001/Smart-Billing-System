@@ -39,3 +39,6 @@ exports/
 # Embedded H2 data
 data/*.mv.db
 data/*.trace.db
+
+# Windows user-encrypted local database credential
+data/mysql-credential.xml

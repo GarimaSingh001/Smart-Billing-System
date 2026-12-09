@@ -10,14 +10,20 @@ Use PowerShell from the project root:
 powershell -ExecutionPolicy Bypass -File .\run-console.ps1
 ```
 
-The launcher downloads and verifies the pinned H2 JDBC driver on its first run.
-It opens the local database at data/supermart.mv.db and imports existing
-data/bills.csv history once in a transaction. Product, user and customer records
-continue using CSV. Plain Main or the launcher with -Csv runs the legacy CSV mode.
-The two invoice stores do not synchronize after the initial import. Use JDBC mode
-consistently for the evaluation. An IntelliJ configuration can use the H2 jar in lib,
-project root as its working directory, and VM option
-`-Dsupermart.jdbcUrl=jdbc:h2:file:./data/supermart`.
+The launcher downloads and verifies the pinned MySQL Connector/J driver on its first run.
+The launcher uses the local MySQL server on 127.0.0.1:3306.
+Run `.\setup-mysql.ps1` once with a local MySQL administrator password to create
+`supermart`, `invoices`, and `invoice_migration`. The setup creates a restricted
+application account and stores its credential encrypted for the current Windows
+user. For a different administrator use `.\setup-mysql.ps1 -AdminUser <name>`.
+Then run the launcher from PowerShell or the IntelliJ terminal. It imports invoice
+history from data/bills.csv once. Product, user and customer records continue
+using CSV. The earlier H2 file is preserved separately.
+Plain Main or the launcher with -Csv uses the separate legacy CSV invoice store.
+For a direct IntelliJ Java configuration, add Connector/J to the module classpath,
+set the SUPERMART_MYSQL_USER and SUPERMART_MYSQL_PASSWORD environment variables
+locally, and set the VM option
+`-Dsupermart.jdbcUrl=jdbc:mysql://127.0.0.1:3306/supermart?sslMode=REQUIRED`.
 
 Demo logins: admin / admin123, cashier / cash123. Credentials are for this prototype.
 
@@ -37,7 +43,7 @@ Use a JDK on PATH, then run:
 ```powershell
 .\tests\run-billing.ps1
 .\tests\run-menu-smoke.ps1
-.\tests\run-menu-smoke.ps1 -Jdbc # After installing the driver through the launcher
+.\tests\run-menu-smoke.ps1 -Jdbc # Requires an empty local supermart_test_* schema and test credentials
 ```
 
 The second script uses temporary CSV copies, including a real application restart.

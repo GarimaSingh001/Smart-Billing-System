@@ -8,7 +8,8 @@ Exactly two production classes were added to Member C: service.BillingSummary an
 The existing 11 are CartItem, Cart, Bill, BillingService, Payment, CashPayment, UpiPayment, Discount, PercentageDiscount, FixedDiscount and InsufficientStockException.
 ## JDBC update
 
-Run the PowerShell launcher for H2 invoice storage. On first startup the existing
+Run setup-mysql.ps1 once to create the database and both tables on local MySQL.
+Then run the PowerShell launcher for MySQL invoice storage. On first startup the existing
 bill CSV is imported once. Subsequent checkouts use a prepared INSERT and a primary
 key to reject duplicate invoice numbers. Invoice history, cashier summary and admin
 sales reports read JDBC rows through ResultSet. The database stores an invoice number
@@ -60,7 +61,7 @@ CashierMenu -> Cart -> BillingService -> Payment -> BillRepository.
 BillingService checks all stock, calculates subtotal/discount/tax, constructs a snapshot, accepts payment, deducts stock and saves the invoice. A save failure restores in-memory stock. Only success clears the cart and advances the invoice counter.
 CashierMenu -> savedBills (reject malformed rows) -> BillingSummary -> read-only totals.
 CashierMenu -> own saved invoice -> InvoiceExporter -> existing InvoicePrinter.format -> UTF-8 text file.
-CSV records: products contain ID/name/category/price/quantity/reorder level and optional expiry; users contain role and hashed credentials; customers contain identifying/contact fields; bills contain versioned totals and encoded item snapshots. The launcher initializes the H2 schema and imports legacy bill history.
+CSV records: products contain ID/name/category/price/quantity/reorder level and optional expiry; users contain role and hashed credentials; customers contain identifying/contact fields; bills contain versioned totals and encoded item snapshots. The MySQL setup initializes the schema. The launcher imports legacy CSV bill history. The previous H2 store remains a separate file.
 
 ## Explain the two new classes
 

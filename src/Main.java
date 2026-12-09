@@ -75,8 +75,17 @@ public class Main {
     private void loadData() throws IOException {
         String jdbcUrl = System.getProperty("supermart.jdbcUrl", "").trim();
         BillRepository csvBills = new BillRepository();
-        billRepository = jdbcUrl.isEmpty() ? csvBills : new JdbcBillRepository(jdbcUrl, csvBills);
-        System.out.println("[INFO] Invoice storage: " + (jdbcUrl.isEmpty() ? "CSV" : "JDBC (H2)"));
+        if (jdbcUrl.isEmpty()) {
+            billRepository = csvBills;
+        } else {
+            String username = System.getenv("SUPERMART_MYSQL_USER");
+            String password = System.getenv("SUPERMART_MYSQL_PASSWORD");
+            if (username == null || password == null) {
+                throw new IOException("Set up MySQL and start the application through run-console.ps1.");
+            }
+            billRepository = new JdbcBillRepository(jdbcUrl, username, password, csvBills);
+        }
+        System.out.println("[INFO] Invoice storage: " + (jdbcUrl.isEmpty() ? "CSV" : "JDBC (MySQL)"));
         List<User> users = loadSafely("users", userRepository);
         if (users.isEmpty()) {
             users = AuthService.demoUsers();
