@@ -39,7 +39,6 @@ public class Main {
     private final UserRepository userRepository = new UserRepository();
     private final ProductRepository productRepository = new ProductRepository();
     private final CustomerRepository customerRepository = new CustomerRepository();
-    private BillRepository billRepository;
 
     private AuthService authService;
     private Inventory inventory;
@@ -79,7 +78,7 @@ public class Main {
 
     private void loadData() throws IOException {
         String jdbcUrl = configuredJdbcUrl();
-        billRepository = openInvoiceRepository(jdbcUrl);
+        BillRepository billRepository = openInvoiceRepository(jdbcUrl);
         System.out.println("[INFO] Invoice storage: " + (jdbcUrl.isEmpty() ? "CSV" : "JDBC (MySQL)"));
         List<User> users = loadSafely("users", userRepository);
         if (users.isEmpty()) {
@@ -211,9 +210,9 @@ public class Main {
     private MenuHandler createMenu(User user, SessionMonitor monitor) {
         switch (user.getRole()) {
             case ADMIN: return new AdminMenu(scanner, user, monitor, authService, productService,
-                    inventoryService, billRepository, auditLog);
+                    inventoryService, billingService, auditLog);
             case CASHIER: return new CashierMenu(scanner, user, monitor, productService, inventoryService,
-                    billingService, customerService, billRepository, auditLog);
+                    billingService, customerService, auditLog);
             default: throw new IllegalArgumentException("Unsupported role");
         }
     }

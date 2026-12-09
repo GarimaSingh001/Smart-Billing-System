@@ -37,6 +37,7 @@ public class SessionMonitor implements Runnable {
         Thread toStop;
         synchronized (this) {
             stopped = true;
+            notifyAll();
             toStop = thread;
         }
         if (toStop == null) { return; }
@@ -53,6 +54,7 @@ public class SessionMonitor implements Runnable {
     public synchronized void touch() {
         if (!expired && !stopped) {
             lastActivity = System.nanoTime();
+            notifyAll();
         }
     }
 
@@ -66,19 +68,19 @@ public class SessionMonitor implements Runnable {
         return thread == null ? Thread.State.NEW : thread.getState();
     }
 
-    /** Polls until the idle time exceeds the timeout or the thread is interrupted. */
+    /** Waits for activity signals or the idle deadline and rechecks state after every wakeup. */
     @Override
-    public void run() {
+    public synchronized void run() {
         try {
-            while (!Thread.currentThread().isInterrupted()) {
-                Thread.sleep(pollMillis);
-                synchronized (this) {
-                    if (stopped) { return; }
-                    if (System.nanoTime() - lastActivity >= timeoutNanos) {
-                        expired = true;
-                        return;
-                    }
+            while (!stopped && !Thread.currentThread().isInterrupted()) {
+                long remaining = timeoutNanos - (System.nanoTime() - lastActivity);
+                if (remaining <= 0) {
+                    expired = true;
+                    return;
                 }
+                long millis = remaining / 1_000_000L;
+                int nanos = (int) (remaining % 1_000_000L);
+                wait(Math.min(millis, pollMillis), millis < pollMillis ? nanos : 0);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

@@ -2,10 +2,11 @@ package ui;
 
 import exception.InsufficientStockException;
 import exception.InvalidInputException;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Scanner;
 import model.Bill;
@@ -20,9 +21,10 @@ import payment.FixedDiscount;
 import payment.Payment;
 import payment.PercentageDiscount;
 import payment.UpiPayment;
-import repository.BillRepository;
 import service.AuditLog;
 import service.BillingService;
+import service.BillingSummary;
+import service.InvoiceExporter;
 import service.CustomerService;
 import service.InventoryService;
 import service.ProductService;
@@ -34,10 +36,10 @@ public class CashierMenu extends MenuHandler {
     private static final String[][] MAIN_OPTIONS = {
         {"Create New Bill", "Scan items, discount, payment, invoice"},
         {"Search Product", "By ID or by name"},
-        {"View Recent Bills", "Your latest bills"},
+        {"View Recent Bills", "Your invoices, newest first"},
         {"Logout", "Return to login"},
         {"My Sales Summary", "All saved invoices issued by you"},
-        {"Export Invoice", "Save your invoice as a text file"}
+        {"Export Invoices", "Save one or more of your invoices as text"}
     };
     private static final String[][] BILL_OPTIONS = {
         {"Add item", "Product ID and quantity"},
@@ -53,19 +55,17 @@ public class CashierMenu extends MenuHandler {
     private final InventoryService inventoryService;
     private final BillingService billingService;
     private final CustomerService customerService;
-    private final BillRepository billRepository;
     private final AuditLog auditLog;
 
     /** Creates the cashier menu with the services it needs. */
     public CashierMenu(Scanner scanner, User user, SessionMonitor monitor, ProductService productService,
                        InventoryService inventoryService, BillingService billingService,
-                       CustomerService customerService, BillRepository billRepository, AuditLog auditLog) {
+                       CustomerService customerService, AuditLog auditLog) {
         super(scanner, user, monitor);
         this.productService = productService;
         this.inventoryService = inventoryService;
         this.billingService = billingService;
         this.customerService = customerService;
-        this.billRepository = billRepository;
         this.auditLog = auditLog;
     }
 
@@ -265,68 +265,78 @@ public class CashierMenu extends MenuHandler {
     }
 
     private void viewRecentBills() throws Exception {
-        List<Bill> mine = new ArrayList<>();
-        for (Bill bill : billRepository.loadAll()) {
-            if (bill.getCashierName().equalsIgnoreCase(currentUser.getUsername())) {
-                mine.add(bill);
-            }
-        }
-        mine.sort(new Comparator<Bill>() {
-            @Override
-            public int compare(Bill first, Bill second) {
-                return second.getDateTime().compareTo(first.getDateTime());
-            }
-        });
-        if (mine.isEmpty()) {
-            info("You have not issued any bills yet.");
-            return;
-        }
-        List<Bill> recent = mine.subList(0, Math.min(RECENT_BILL_COUNT, mine.size()));
-        List<String[]> rows = new ArrayList<>();
-        for (Bill bill : recent) {
-            rows.add(new String[] {bill.getInvoiceNo(), bill.getDateTime().format(DATE_FORMAT),
-                bill.getCustomerId(), bill.getTotal().toPlainString(), bill.getPaymentMode()});
-        }
-        printTable(new String[] {"Invoice", "Date/time", "Customer", "Total", "Payment"}, rows);
-        String invoiceNo = input.readLine("Invoice number to print (blank = skip): ");
-        for (Bill bill : recent) {
-            if (bill.getInvoiceNo().equalsIgnoreCase(invoiceNo)) {
-                InvoicePrinter.print(bill);
+        List<Bill> bills = billingService.loadInvoiceHistory();
+        long offset = 0;
+        while (true) {
+            List<Bill> recent = BillingSummary.recentBills(bills, currentUser.getUsername(), offset, RECENT_BILL_COUNT + 1);
+            if (recent.isEmpty()) {
+                info("You have not issued any bills yet.");
                 return;
             }
+            boolean hasNext = recent.size() > RECENT_BILL_COUNT;
+            List<Bill> page = recent.subList(0, Math.min(RECENT_BILL_COUNT, recent.size()));
+            List<String[]> rows = new ArrayList<>();
+            for (Bill bill : page) {
+                rows.add(new String[] {bill.getInvoiceNo(), bill.getDateTime().format(DATE_FORMAT),
+                    bill.getCustomerId(), bill.getTotal().toPlainString(), bill.getPaymentMode()});
+            }
+            printTable(new String[] {"Invoice", "Date/time", "Customer", "Total", "Payment"}, rows);
+            String prompt = hasNext ? "Invoice number to print (next = older, blank = back): "
+                    : "Invoice number to print (blank = back): ";
+            String invoiceNo = input.readLine(prompt);
+            if (hasNext && invoiceNo.equalsIgnoreCase("next")) {
+                offset += RECENT_BILL_COUNT;
+                continue;
+            }
+            for (Bill bill : page) {
+                if (bill.getInvoiceNo().equalsIgnoreCase(invoiceNo)) {
+                    InvoicePrinter.print(bill);
+                    return;
+                }
+            }
+            if (!invoiceNo.isEmpty()) {
+                error("Invoice " + invoiceNo + " is not on this page.");
+            }
+            return;
         }
-        if (!invoiceNo.isEmpty()) {
-            error("Invoice " + invoiceNo + " is not in your recent list.");
-        }
-    }
-
-    private List<Bill> savedBills() throws Exception {
-        List<Bill> bills = billRepository.loadAll();
-        if (!billRepository.getWarnings().isEmpty()) {
-            throw new InvalidInputException("Invoice history contains malformed rows; repair it before reporting/export.");
-        }
-        return bills;
     }
 
     private void showBillingSummary() throws Exception {
-        service.BillingSummary summary = new service.BillingSummary(savedBills(), currentUser.getUsername());
+        BillingSummary summary = new BillingSummary(billingService.loadInvoiceHistory(), currentUser.getUsername());
         System.out.println("MY SALES SUMMARY (all saved invoices)");
         System.out.println("Bills: " + summary.getCount());
         System.out.println("Total: " + summary.getTotal().toPlainString());
         System.out.println("Discount: " + summary.getDiscount().toPlainString());
         System.out.println("Tax: " + summary.getTax().toPlainString());
+        System.out.println("Payment modes: " + String.join(", ", summary.getPaymentModes()));
     }
 
     private void exportInvoice() throws Exception {
-        String number = input.readNonBlank("Invoice number to export: ");
-        for (Bill bill : savedBills()) {
-            if (bill.getInvoiceNo().equalsIgnoreCase(number)
-                    && bill.getCashierName().equalsIgnoreCase(currentUser.getUsername())) {
-                java.nio.file.Path path = new service.InvoiceExporter(java.nio.file.Path.of("exports")).export(bill);
-                success("Invoice exported: " + path);
-                return;
+        List<String> numbers = InvoiceExporter.parseInvoiceNumbers(
+                input.readNonBlank("Invoice numbers to export (comma or space separated): "));
+        List<Bill> history = billingService.loadInvoiceHistory();
+        List<Bill> selected = new ArrayList<>();
+        for (String number : numbers) {
+            Bill match = null;
+            for (Bill bill : history) {
+                if (bill.getInvoiceNo().equalsIgnoreCase(number)
+                        && bill.getCashierName().equalsIgnoreCase(currentUser.getUsername())) {
+                    match = bill;
+                    break;
+                }
+            }
+            if (match == null) {
+                throw new InvalidInputException("No saved invoice " + number + " belongs to you.");
+            }
+            selected.add(match);
+        }
+        InvoiceExporter exporter = new InvoiceExporter(Path.of("exports"));
+        for (Bill bill : selected) {
+            try {
+                success("Invoice exported: " + exporter.export(bill));
+            } catch (IOException failure) {
+                error("Could not export " + bill.getInvoiceNo() + ": " + failure.getMessage());
             }
         }
-        throw new InvalidInputException("No saved invoice with that number belongs to you.");
     }
 }

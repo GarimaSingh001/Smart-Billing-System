@@ -15,10 +15,13 @@ key to reject duplicate invoice numbers. Invoice history, cashier summary and ad
 sales reports read JDBC rows through ResultSet. The database stores an invoice number
 and a versioned snapshot representing the original item prices and exact totals.
 User, product and customer files remain CSV. Invoice and stock writes are separate.
+MySQL storage belongs to Member C. The admin report consumes invoice records through
+BillingService and has no repository or database dependency.
 
 Multithreading is demonstrated by SessionMonitor. Main starts the daemon at login,
-the console and monitor share synchronized activity state, and logout interrupts and
-joins the worker. BillingSummary uses lambdas and streams. Repository<T>,
+the console and monitor share synchronized activity state. The monitor waits for
+activity or the idle deadline, and notifyAll signals activity or logout. Logout
+interrupts and joins the worker. BillingSummary uses lambdas and streams. Repository<T>,
 CsvFileRepository<T> and Main.loadSafely demonstrate generics.
 
 The earlier lecture-31 limit is superseded for CE4: BillingSummary demonstrates stream filter/map/reduce, a lambda and method references. Existing simple code remains readable. This project now demonstrates both JDBC and CSV.
@@ -48,8 +51,8 @@ Tests: .\tests\run-billing.ps1 then .\tests\run-menu-smoke.ps1 with the JDK bin 
 3. Checkout 4; blank customer phone; percentage discount 2; percentage 10; cash payment 1; tender 200.
 4. With sample price 66 and sample dairy tax 5%, subtotal is 132.00, discount 13.20, tax 5.94, total 124.74, change 75.26. Stock decreases by 2. Record the displayed invoice number.
 5. Cashier option 5 shows MY SALES SUMMARY for all saved invoices belonging to this cashier. It includes earlier sales, so totals may exceed this single example.
-6. Cashier option 6, enter the recorded invoice number: exports/<invoice>.txt is created. Exporting the same invoice again reports a file error and preserves the first file.
-7. Logout 4 then exit 2. Restart, log in, choose 3 and enter the invoice number to prove persistence.
+6. Cashier option 6 accepts one or more invoice numbers separated by spaces or commas. Each matching invoice is written to exports/<invoice>.txt. Repeating an ID in the same request produces one export. An existing file is preserved and reported as an error.
+7. Logout 4 then exit 2. Restart, log in, choose 3 and enter the invoice number to prove persistence. Type next when older pages are available.
 8. Log in as admin/admin123. Option 1 manages products, option 2 manages stock (submenu 2 shows low stock), option 3 shows sales reports. Logout 5.
 9. Rejection examples: request more than available stock; tender 1 for a payable bill; export a nonexistent invoice. Show readable errors and verify no extra sale was recorded.
 Do not reset real project CSVs for rehearsal. The automated menu test uses isolated temporary copies.
@@ -59,14 +62,14 @@ Do not reset real project CSVs for rehearsal. The automated menu test uses isola
 Main loads repositories -> shared Inventory and services -> role-specific menu.
 CashierMenu -> Cart -> BillingService -> Payment -> BillRepository.
 BillingService checks all stock, calculates subtotal/discount/tax, constructs a snapshot, accepts payment, deducts stock and saves the invoice. A save failure restores in-memory stock. Only success clears the cart and advances the invoice counter.
-CashierMenu -> savedBills (reject malformed rows) -> BillingSummary -> read-only totals.
+CashierMenu -> BillingService.loadInvoiceHistory -> BillingSummary -> read-only totals and paged results.
 CashierMenu -> own saved invoice -> InvoiceExporter -> existing InvoicePrinter.format -> UTF-8 text file.
 CSV records: products contain ID/name/category/price/quantity/reorder level and optional expiry; users contain role and hashed credentials; customers contain identifying/contact fields; bills contain versioned totals and encoded item snapshots. The MySQL setup initializes the schema. The launcher imports legacy CSV bill history. The previous H2 store remains a separate file.
 
 ## Explain the two new classes
 
 BillingSummary: validate inputs; stream invoices; filter by cashier; collect matching bills; map each monetary getter; reduce with BigDecimal.add starting at 0.00. Store final totals, expose getters. It has no file or stock side effects. This is an all-history report, not a shift/date report.
-InvoiceExporter: accept output directory; validate invoice number; create directory; open a UTF-8 writer with CREATE_NEW; reuse invoice formatting; close using try-with-resources; return the file path. CREATE_NEW prevents overwriting previous exports. The menu permits only invoices belonging to the logged-in cashier. Export failure does not reverse a completed sale.
+InvoiceExporter: tokenize batch ID input using StreamTokenizer over a StringReader, deduplicate in input order with LinkedHashSet, accept an output directory; validate invoice number; create directory; open a UTF-8 writer with CREATE_NEW; reuse invoice formatting; close using try-with-resources; return the file path. CREATE_NEW prevents overwriting previous exports. The menu permits only invoices belonging to the logged-in cashier. Export failure does not reverse a completed sale.
 
 ## Test evidence (8 December 2026)
 

@@ -260,3 +260,12 @@ Discount, PercentageDiscount, FixedDiscount, InsufficientStockException.
 ### CE4 - 8 December 2026
 
 Added BillingSummary and InvoiceExporter, integrated cashier options 5/6, and added meaningful error-path and real-menu tests. See ce4-evaluation-guide.md for new scope, rubric evidence and personal preparation. Member C now has 13 production types.
+
+### CE4 syllabus and storage ownership follow-up
+
+BillingService owns access to invoice history. Cashier and admin reports read
+invoice records through it. No teammate repository was moved to JDBC. Cashier
+history has ten-item pages using sorted, skip and limit. Payment modes are
+deduplicated with distinct. Batch exports use StreamTokenizer and LinkedHashSet.
+The shared session monitor now uses timed wait and notifyAll for activity and
+shutdown. The production class count stays the same.

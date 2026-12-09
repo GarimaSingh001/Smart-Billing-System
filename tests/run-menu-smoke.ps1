@@ -42,7 +42,7 @@ try {
     }
     Write-Output 'PASS: cashier login, percentage discount, change, invoice save and persisted stock.'
 
-    $history = @('1','cashier','cash123','3','SM-0001','5','6','SM-0001','4','2')
+    $history = @('1','cashier','cash123','3','SM-0001','5','6','sm-0001, SM-0001','4','2')
     $restart = (($history -join "`n") | & java @launch 2>&1) -join "`n"
     if ($LASTEXITCODE -ne 0 -or $restart.Contains('[ERROR]') -or !$restart.Contains('SM-0001') -or !$restart.Contains('124.74')) {
         throw "Restart invoice lookup failed:`n$restart"

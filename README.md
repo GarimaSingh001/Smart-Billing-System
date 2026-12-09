@@ -46,8 +46,13 @@ and what to check if MySQL rejects the login.
 Login/roles, account management, product CRUD/search/sort, stock receipt/low-stock reporting,
 cart editing, percentage/fixed discounts, exact decimal billing, cash/simulated UPI,
 saved invoices, restart persistence and sales reports.
-CE4 adds two Member C classes: BillingSummary (stream-based cashier totals) and
-InvoiceExporter (UTF-8 invoice files). Cashier options 5 and 6 demonstrate these.
+CE4 adds two Member C classes: BillingSummary (stream-based totals and paged
+cashier history) and InvoiceExporter (individual or batch UTF-8 exports).
+Cashier options 3, 5 and 6 demonstrate these. Type next to browse older invoices
+when more than ten are saved, or enter multiple invoice IDs in option 6.
+SessionMonitor uses timed wait and notifyAll to react to activity and logout.
+MySQL is owned by Member C's billing module. The Admin report consumes invoice
+records from BillingService. Product, user, and customer repositories use CSV.
 Member C has 13 production types; teammates' classes are retained.
 
 ## Tests

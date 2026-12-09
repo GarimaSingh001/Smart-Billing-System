@@ -13,7 +13,7 @@ import model.Category;
 import model.Product;
 import model.Role;
 import model.User;
-import repository.BillRepository;
+import service.BillingService;
 import service.AuditLog;
 import service.AuthService;
 import service.InventoryService;
@@ -60,18 +60,18 @@ public class AdminMenu extends MenuHandler {
     private final AuthService authService;
     private final ProductService productService;
     private final InventoryService inventoryService;
-    private final BillRepository billRepository;
+    private final BillingService billingService;
     private final AuditLog auditLog;
 
     /** Creates the admin menu with the services it needs. */
     public AdminMenu(Scanner scanner, User user, SessionMonitor monitor, AuthService authService,
                      ProductService productService, InventoryService inventoryService,
-                     BillRepository billRepository, AuditLog auditLog) {
+                     BillingService billingService, AuditLog auditLog) {
         super(scanner, user, monitor);
         this.authService = authService;
         this.productService = productService;
         this.inventoryService = inventoryService;
-        this.billRepository = billRepository;
+        this.billingService = billingService;
         this.auditLog = auditLog;
     }
 
@@ -241,7 +241,7 @@ public class AdminMenu extends MenuHandler {
     // ----------------------------------------------------------------- reports
 
     private void viewSalesReports() throws Exception {
-        SalesReport report = new SalesReport(billRepository.loadAll());
+        SalesReport report = new SalesReport(billingService.loadInvoiceHistory());
         System.out.println("\n--- SALES REPORT ---");
         System.out.println("Bills issued : " + report.getBillCount());
         System.out.println("Total sales  : Rs " + report.getTotalSales().toPlainString());

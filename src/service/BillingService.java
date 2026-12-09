@@ -2,6 +2,7 @@ package service;
 
 import exception.InsufficientStockException;
 import exception.InvalidInputException;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
@@ -53,6 +54,18 @@ public final class BillingService {
     public BillingService(util.Inventory inventory, int lastInvoiceNumber, repository.BillRepository billRepository) {
         this(inventory, lastInvoiceNumber);
         this.billRepository = java.util.Objects.requireNonNull(billRepository);
+    }
+
+    /** Supplies saved invoices to menus and reports through the billing module. */
+    public synchronized List<Bill> loadInvoiceHistory() throws IOException {
+        if (billRepository == null) {
+            return List.of();
+        }
+        List<Bill> bills = billRepository.loadAll();
+        if (!billRepository.getWarnings().isEmpty()) {
+            throw new IOException("Invoice history contains malformed rows; repair it before reporting or export.");
+        }
+        return List.copyOf(bills);
     }
 
     /** Validates every line, builds the invoice, then accepts payment and reduces stock. */

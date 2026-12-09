@@ -24,6 +24,21 @@ public class Ce4BillingTest {
         check(new BillingSummary(List.of(bill, other), "other").getCount() == 1, "Other cashier");
         try { new BillingSummary(List.of(), " "); throw new AssertionError("Blank cashier accepted"); }
         catch (IllegalArgumentException expected) { }
+        Bill newer = new Bill("SM-0003", bill.getDateTime().plusMinutes(1), "cashier", "WALK-IN", lines,
+                bill.getSubtotal(), bill.getDiscount(), bill.getTax(), bill.getTotal(), "UPI");
+        Bill latest = new Bill("SM-0004", bill.getDateTime().plusMinutes(2), "cashier", "WALK-IN", lines,
+                bill.getSubtotal(), bill.getDiscount(), bill.getTax(), bill.getTotal(), "CASH");
+        List<Bill> history = List.of(bill, other, newer, latest);
+        check(new BillingSummary(history, "cashier").getPaymentModes().equals(List.of("CASH", "UPI")),
+                "Unique payment modes");
+        check(BillingSummary.recentBills(history, "cashier", 0, 1).equals(List.of(latest)),
+                "First page is newest");
+        check(BillingSummary.recentBills(history, "cashier", 1, 2).equals(List.of(newer, bill)),
+                "Second page stays in order and skips other cashiers");
+        check(InvoiceExporter.parseInvoiceNumbers("sm-0003, SM-0001 SM-0003").equals(List.of("SM-0003", "SM-0001")),
+                "Batch export accepts both delimiters and deduplicates in input order");
+        try { InvoiceExporter.parseInvoiceNumbers("SM-0001, ../escape"); throw new AssertionError("Invalid token accepted"); }
+        catch (IllegalArgumentException expected) { }
         Path folder = Files.createTempDirectory("supermart-ce4-");
         Path exported = null;
         try {
