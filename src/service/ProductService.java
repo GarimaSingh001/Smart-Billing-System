@@ -23,6 +23,11 @@ public final class ProductService {
         this.inventory = inventory;
     }
 
+    /** Returns a detached list for reports and file export. */
+    public List<Product> catalogSnapshot() {
+        return inventory.getAll();
+    }
+
     /** Adds a valid product without replacing an existing product ID. */
     public void addProduct(Product product) throws InvalidInputException {
         ProductValidator.validate(product, inventory);

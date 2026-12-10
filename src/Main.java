@@ -21,6 +21,9 @@ import ui.ConsoleInput;
 import ui.MenuHandler;
 import util.Inventory;
 import util.SessionMonitor;
+import util.ProducerConsumerDemo;
+import util.FileStreamsDemo;
+import java.nio.file.Path;
 
 /** Entry point: loads data, shows the login screen, opens the menu for the user's role and saves on exit. */
 public class Main {
@@ -43,6 +46,19 @@ public class Main {
 
     /** Starts SuperMart. */
     public static void main(String[] args) {
+        if (args.length == 1 && "--demo-producer-consumer".equals(args[0])) {
+            ProducerConsumerDemo.run();
+            return;
+        }
+        if (args.length == 1 && "--demo-file-streams".equals(args[0])) {
+            try {
+                FileStreamsDemo.run(Path.of("demo-file-output"));
+            } catch (IOException failure) {
+                System.err.println("File stream demo failed: " + failure.getMessage());
+                System.exit(1);
+            }
+            return;
+        }
         if (args.length == 1 && "--check-database".equals(args[0])) {
             System.exit(checkDatabase());
             return;
@@ -200,9 +216,9 @@ public class Main {
     private MenuHandler createMenu(User user, SessionMonitor monitor) {
         switch (user.getRole()) {
             case ADMIN: return new AdminMenu(scanner, user, monitor, authService, productService,
-                    inventoryService, billingService, auditLog);
+                    inventoryService, billingService, auditLog, catalog);
             case CASHIER: return new CashierMenu(scanner, user, monitor, productService, inventoryService,
-                    billingService, customerService, auditLog);
+                    billingService, customerService, auditLog, catalog);
             default: throw new IllegalArgumentException("Unsupported role");
         }
     }
@@ -226,7 +242,9 @@ public class Main {
             return; // nothing was loaded, so there is nothing to overwrite
         }
         try {
-            catalog.saveAll(authService.getAllUsers(), inventory.getAll(), customerService.getAllCustomers());
+            catalog.saveAll(authService.getAllUsers(), inventory.getAll(), customerService.getAllCustomers(),
+                    inventory.getPendingMovements());
+            inventory.clearPendingMovements();
             if (announce) {
                 System.out.println("[INFO] All data saved.");
             }

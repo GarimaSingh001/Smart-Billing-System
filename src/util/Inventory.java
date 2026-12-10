@@ -7,12 +7,15 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDateTime;
+import model.InventoryMovement;
 import model.Product;
 
 /** In-memory inventory catalog storing and managing products by their unique IDs. */
 public class Inventory {
 
     private final Map<String, Product> products;
+    private final List<InventoryMovement> pendingMovements = new ArrayList<>();
 
     /** Creates an empty inventory catalog. */
     public Inventory() {
@@ -50,6 +53,23 @@ public class Inventory {
     /** Returns an independent copy of all products currently in the inventory. */
     public List<Product> getAll() {
         return new ArrayList<>(products.values());
+    }
+
+    /** Queues a movement for the next catalog checkpoint after stock has changed. */
+    public void recordMovement(String productId, String type, int quantityChange, String referenceId) {
+        Product product = findById(productId);
+        pendingMovements.add(new InventoryMovement(product.getProductId(), type, quantityChange,
+                product.getQuantity(), referenceId, LocalDateTime.now()));
+    }
+
+    /** Returns a copy of movements waiting to be committed with the catalog. */
+    public List<InventoryMovement> getPendingMovements() {
+        return new ArrayList<>(pendingMovements);
+    }
+
+    /** Clears queued movements only after the catalog transaction commits. */
+    public void clearPendingMovements() {
+        pendingMovements.clear();
     }
 
     /** Reduces the stock of a product, throwing an exception if quantity is invalid or stock is insufficient. */

@@ -28,6 +28,7 @@ import service.InvoiceExporter;
 import service.CustomerService;
 import service.InventoryService;
 import service.ProductService;
+import repository.JdbcCatalog;
 import util.SessionMonitor;
 
 /** Menu for billing counter staff; every option only calls a service. */
@@ -39,7 +40,8 @@ public class CashierMenu extends MenuHandler {
         {"View Recent Bills", "Your invoices, newest first"},
         {"Logout", "Return to login"},
         {"My Sales Summary", "All saved invoices issued by you"},
-        {"Export Invoices", "Save one or more of your invoices as text"}
+        {"Export Invoices", "Save one or more of your invoices as text"},
+        {"Update Customer", "Edit a customer's name or phone in MySQL"}
     };
     private static final String[][] BILL_OPTIONS = {
         {"Add item", "Product ID and quantity"},
@@ -55,17 +57,19 @@ public class CashierMenu extends MenuHandler {
     private final InventoryService inventoryService;
     private final BillingService billingService;
     private final CustomerService customerService;
+    private final JdbcCatalog jdbcCatalog;
     private final AuditLog auditLog;
 
     /** Creates the cashier menu with the services it needs. */
     public CashierMenu(Scanner scanner, User user, SessionMonitor monitor, ProductService productService,
                        InventoryService inventoryService, BillingService billingService,
-                       CustomerService customerService, AuditLog auditLog) {
+                       CustomerService customerService, AuditLog auditLog, JdbcCatalog jdbcCatalog) {
         super(scanner, user, monitor);
         this.productService = productService;
         this.inventoryService = inventoryService;
         this.billingService = billingService;
         this.customerService = customerService;
+        this.jdbcCatalog = jdbcCatalog;
         this.auditLog = auditLog;
     }
 
@@ -82,6 +86,7 @@ public class CashierMenu extends MenuHandler {
                 case 3: execute(new MenuAction() { public void run() throws Exception { viewRecentBills(); } }); break;
                 case 5: execute(new MenuAction() { public void run() throws Exception { showBillingSummary(); } }); break;
                 case 6: execute(new MenuAction() { public void run() throws Exception { exportInvoice(); } }); break;
+                case 7: execute(new MenuAction() { public void run() throws Exception { updateCustomer(); } }); break;
                 default: {
                     auditLog.record(currentUser.getUsername(), "Logout");
                     running = false;
@@ -156,7 +161,9 @@ public class CashierMenu extends MenuHandler {
             throw new InvalidInputException("Cannot check out an empty cart.");
         }
         String customerId = chooseCustomer();
-        Discount discount = chooseDiscount();
+        Customer customer = CustomerService.WALK_IN_ID.equals(customerId)
+                ? null : customerService.findById(customerId);
+        Discount discount = chooseDiscount(customer);
         Payment payment = choosePayment();
 
         Bill bill = billingService.checkout(cart, currentUser.getUsername(), customerId, discount, payment);
@@ -181,12 +188,20 @@ public class CashierMenu extends MenuHandler {
         if (phone.isEmpty()) {
             return CustomerService.WALK_IN_ID;
         }
-        Customer customer = customerService.findByPhone(phone);
+        Customer customer = jdbcCatalog.findCustomerByPhone(phone);
+        if (customer != null) {
+            customer = customerService.remember(customer);
+        } else {
+            // A customer registered earlier in this session is not in MySQL until logout.
+            customer = customerService.findByPhone(phone);
+        }
         if (customer == null) {
             if (!confirm("No customer with this phone. Register a new customer?")) {
                 return CustomerService.WALK_IN_ID;
             }
-            customer = customerService.addCustomer(input.readNonBlank("Customer name: "), phone);
+            customer = customerService.prepareCustomer(input.readNonBlank("Customer name: "), phone);
+            jdbcCatalog.insertCustomer(customer);
+            customerService.remember(customer);
             success("Customer " + customer.getName() + " registered.");
         } else {
             info("Customer: " + customer.getName());
@@ -194,11 +209,50 @@ public class CashierMenu extends MenuHandler {
         return customer.getCustomerId();
     }
 
-    private Discount chooseDiscount() {
+    private void updateCustomer() throws Exception {
+        String phone = input.readNonBlank("Current customer phone: ");
+        Customer current = jdbcCatalog.findCustomerByPhone(phone);
+        if (current == null) {
+            throw new InvalidInputException("No customer with phone " + phone + " was found.");
+        }
+        customerService.remember(current);
+        info("Customer " + current.getCustomerId() + ": " + current.getName() + " / " + current.getPhone());
+        String name = input.readLine("New name (blank keeps current): ");
+        String newPhone = input.readLine("New phone (blank keeps current): ");
+        if (name.isBlank()) name = current.getName();
+        if (newPhone.isBlank()) newPhone = current.getPhone();
+        if (name.isBlank()) throw new InvalidInputException("Customer name cannot be blank.");
+        if (!newPhone.matches("\\d{10}")) throw new InvalidInputException("Phone must be exactly 10 digits.");
+        if (name.equals(current.getName()) && newPhone.equals(current.getPhone())) {
+            info("No customer details changed.");
+            return;
+        }
+
+        Customer updated = new Customer(current.getCustomerId(), name, newPhone, current.getBillIds());
+        Customer duplicate = customerService.findByPhone(newPhone);
+        if (duplicate != null && !duplicate.getCustomerId().equals(current.getCustomerId())) {
+            throw new InvalidInputException("A customer with phone " + newPhone + " already exists.");
+        }
+        jdbcCatalog.updateCustomer(updated);
+        customerService.replaceCustomer(updated);
+        auditLog.record(currentUser.getUsername(), "Customer updated: " + updated.getCustomerId());
+        success("Customer details updated in MySQL.");
+    }
+
+    private Discount chooseDiscount(Customer customer) {
         System.out.println("Discount: 1) None  2) Percentage  3) Fixed amount");
-        switch (input.readInt("Option [1-3]: ", 1, 3)) {
+        boolean rewardAvailable = customer != null && customer.earnsRewardOnNextPurchase();
+        if (rewardAvailable) {
+            System.out.println("  4) Loyalty reward - 10% off (every fifth purchase)");
+        }
+        int option = input.readInt("Option [1-" + (rewardAvailable ? 4 : 3) + "]: ",
+                1, rewardAvailable ? 4 : 3);
+        switch (option) {
             case 2: return new PercentageDiscount(input.readMoney("Discount percent: "));
             case 3: return new FixedDiscount(input.readMoney("Discount amount (Rs): "));
+            case 4:
+                success("Loyalty reward selected: 10% off this purchase.");
+                return new PercentageDiscount(new BigDecimal("10"));
             default: return new FixedDiscount(BigDecimal.ZERO.setScale(2));
         }
     }

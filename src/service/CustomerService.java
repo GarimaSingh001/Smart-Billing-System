@@ -22,6 +22,13 @@ public class CustomerService {
 
     /** Adds a customer with a generated id; rejects blank names, bad phones and duplicates. */
     public Customer addCustomer(String name, String phone) throws InvalidInputException {
+        Customer customer = prepareCustomer(name, phone);
+        customers.add(customer);
+        return customer;
+    }
+
+    /** Validates details and creates an ID without adding the customer to the session collection. */
+    public Customer prepareCustomer(String name, String phone) throws InvalidInputException {
         if (name == null || name.isBlank()) {
             throw new InvalidInputException("Customer name cannot be blank.");
         }
@@ -31,9 +38,7 @@ public class CustomerService {
         if (findByPhone(phone) != null) {
             throw new InvalidInputException("A customer with phone " + phone.trim() + " already exists.");
         }
-        Customer customer = new Customer(nextId(), name, phone);
-        customers.add(customer);
-        return customer;
+        return new Customer(nextId(), name, phone);
     }
 
     /** Finds a customer by phone number, or returns null when no customer matches. */
@@ -43,6 +48,31 @@ public class CustomerService {
             if (customer.getPhone().equals(wanted)) { return customer; }
         }
         return null;
+    }
+
+    /** Keeps a JDBC-loaded customer in this session's collection so bill links are saved later. */
+    public Customer remember(Customer customer) {
+        if (customer == null) throw new IllegalArgumentException("Customer is required.");
+        Customer existing = findById(customer.getCustomerId());
+        if (existing != null) return existing;
+        customers.add(customer);
+        return customer;
+    }
+
+    /** Replaces a session customer after a successful database update. */
+    public void replaceCustomer(Customer updated) throws InvalidInputException {
+        if (updated == null) throw new InvalidInputException("Customer is required.");
+        Customer phoneMatch = findByPhone(updated.getPhone());
+        if (phoneMatch != null && !phoneMatch.getCustomerId().equals(updated.getCustomerId())) {
+            throw new InvalidInputException("A customer with phone " + updated.getPhone() + " already exists.");
+        }
+        for (int index = 0; index < customers.size(); index++) {
+            if (customers.get(index).getCustomerId().equals(updated.getCustomerId())) {
+                customers.set(index, updated);
+                return;
+            }
+        }
+        customers.add(updated);
     }
 
     /** Finds a customer by id or returns null; WALK-IN is always found. */

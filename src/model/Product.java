@@ -102,15 +102,19 @@ public class Product {
         return quantity <= reorderLevel;
     }
 
-    /** Serializes this product into a standard six-column CSV string. */
+    /** Serializes a standard six-column row or a seven-column row for a perishable product. */
     public String toCsv() {
-        return String.join(",",
+        String fields = String.join(",",
                 productId,
                 name,
                 category.name(),
                 price.toPlainString(),
                 String.valueOf(quantity),
                 String.valueOf(reorderLevel));
+        if (this instanceof PerishableProduct) {
+            return fields + "," + ((PerishableProduct) this).getExpiryDate();
+        }
+        return fields;
     }
 
     /** Parses a CSV line and constructs a Product or PerishableProduct object. */
@@ -151,7 +155,7 @@ public class Product {
         if (parts.length == 7) {
             String expiryStr = parts[6].trim();
             if (expiryStr.isBlank()) {
-                throw new IllegalArgumentException("Expiry date column cannot be blank in perishable product CSV.");
+                return new Product(id, name, category, price, quantity, reorderLevel);
             }
             LocalDate expiryDate;
             try {

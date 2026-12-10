@@ -30,6 +30,16 @@ CREATE TABLE IF NOT EXISTS supermart.customers (
     invoice_ids LONGTEXT NOT NULL
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS supermart.inventory_movements (
+    movement_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    product_id VARCHAR(191) NOT NULL,
+    movement_type VARCHAR(20) NOT NULL,
+    quantity_change INT NOT NULL,
+    quantity_after INT NOT NULL,
+    reference_id VARCHAR(100) NULL,
+    occurred_at DATETIME(6) NOT NULL
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS supermart.catalog_setup (
     id INT PRIMARY KEY
 ) ENGINE=InnoDB;

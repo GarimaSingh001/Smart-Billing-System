@@ -1,4 +1,4 @@
-param([switch]$CheckDatabase)
+param([switch]$CheckDatabase, [switch]$DemoProducerConsumer, [switch]$DemoFileStreams)
 
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
@@ -14,6 +14,16 @@ try {
     $sources = (Get-ChildItem src -Recurse -Filter '*.java').FullName
     & $compiler --release 21 -d out/console $sources
     if ($LASTEXITCODE -ne 0) { throw 'Compilation failed.' }
+    if ($DemoProducerConsumer) {
+        & $runtime -cp 'out/console' Main --demo-producer-consumer
+        if ($LASTEXITCODE -ne 0) { throw 'Producer-consumer demo exited with an error.' }
+        return
+    }
+    if ($DemoFileStreams) {
+        & $runtime -cp 'out/console' Main --demo-file-streams
+        if ($LASTEXITCODE -ne 0) { throw 'File streams demo exited with an error.' }
+        return
+    }
     $jar = Join-Path $PSScriptRoot 'lib/mysql-connector-j-9.7.0.jar'
     $sha256 = '0353648EAA1C91E0F4020C959ABF756BC866FFD583DF22AE6B6F6E0CBD43EB44'
     if (!(Test-Path -LiteralPath $jar)) {

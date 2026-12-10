@@ -122,6 +122,12 @@ public final class BillingService {
             for (int i = 0; i < lines.size(); i++) { lines.get(i).getProduct().setQuantity(before.get(i)); }
             throw e;
         }
+        if (inventory != null) {
+            for (CartItem line : lines) {
+                inventory.recordMovement(line.getProduct().getProductId(), "SALE",
+                        -line.getQuantity(), bill.getInvoiceNo());
+            }
+        }
         lastInvoiceNumber++;
         cart.clear();
         return bill;

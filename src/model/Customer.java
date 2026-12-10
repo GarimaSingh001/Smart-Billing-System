@@ -5,6 +5,7 @@ import java.util.List;
 
 /** A store customer with the ids of the bills linked to them. */
 public class Customer {
+    private static final int LOYALTY_PURCHASE_INTERVAL = 5;
     private final String customerId;
     private final String name;
     private final String phone;
@@ -41,6 +42,11 @@ public class Customer {
     /** Returns a copy of the linked bill ids. */
     public List<String> getBillIds() {
         return new ArrayList<>(billIds);
+    }
+
+    /** True when the next completed purchase is the customer's fifth, tenth, fifteenth, etc. */
+    public boolean earnsRewardOnNextPurchase() {
+        return (billIds.size() + 1) % LOYALTY_PURCHASE_INTERVAL == 0;
     }
 
     /** Links a bill id to this customer (ignores duplicates). */

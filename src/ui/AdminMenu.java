@@ -3,14 +3,18 @@ package ui;
 import exception.InvalidInputException;
 
 import java.math.BigDecimal;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Scanner;
 import java.util.TreeMap;
 import model.Category;
 import model.Product;
+import model.InventoryMovement;
 import model.Role;
 import model.User;
 import service.BillingService;
@@ -18,7 +22,9 @@ import service.AuditLog;
 import service.AuthService;
 import service.InventoryService;
 import service.ProductService;
+import service.ProductCsvService;
 import service.SalesReport;
+import repository.JdbcCatalog;
 import util.ProductComparators;
 import util.SessionMonitor;
 
@@ -38,6 +44,9 @@ public class AdminMenu extends MenuHandler {
         {"Search products", "By ID or by name"},
         {"Update product", "Change price or quantity"},
         {"Delete product", "Remove a product"},
+        {"Import products from CSV", "Validate then add all rows"},
+        {"Export products to CSV", "Write the current catalog"},
+        {"Search products by category (JDBC)", "PreparedStatement + ResultSet"},
         {"Back", ""}
     };
     private static final String[][] INVENTORY_OPTIONS = {
@@ -62,17 +71,19 @@ public class AdminMenu extends MenuHandler {
     private final InventoryService inventoryService;
     private final BillingService billingService;
     private final AuditLog auditLog;
+    private final JdbcCatalog jdbcCatalog;
 
     /** Creates the admin menu with the services it needs. */
     public AdminMenu(Scanner scanner, User user, SessionMonitor monitor, AuthService authService,
                      ProductService productService, InventoryService inventoryService,
-                     BillingService billingService, AuditLog auditLog) {
+                     BillingService billingService, AuditLog auditLog, JdbcCatalog jdbcCatalog) {
         super(scanner, user, monitor);
         this.authService = authService;
         this.productService = productService;
         this.inventoryService = inventoryService;
         this.billingService = billingService;
         this.auditLog = auditLog;
+        this.jdbcCatalog = jdbcCatalog;
     }
 
     /** Shows the main admin menu until the admin logs out. */
@@ -109,6 +120,9 @@ public class AdminMenu extends MenuHandler {
                 case 3: execute(new MenuAction() { public void run() throws Exception { searchProducts(); } }); break;
                 case 4: execute(new MenuAction() { public void run() throws Exception { updateProduct(); } }); break;
                 case 5: execute(new MenuAction() { public void run() throws Exception { deleteProduct(); } }); break;
+                case 6: execute(new MenuAction() { public void run() throws Exception { importProductsCsv(); } }); break;
+                case 7: execute(new MenuAction() { public void run() throws Exception { exportProductsCsv(); } }); break;
+                case 8: execute(new MenuAction() { public void run() throws Exception { searchProductsByCategory(); } }); break;
                 default: back = true; break;
             }
         }
@@ -171,6 +185,29 @@ public class AdminMenu extends MenuHandler {
         } else {
             info("Deletion cancelled.");
         }
+    }
+
+    private void importProductsCsv() throws Exception {
+        Path file = Paths.get(input.readNonBlank("CSV file path: "));
+        ProductCsvService csv = new ProductCsvService(productService);
+        int imported = csv.importFrom(file);
+        auditLog.record(currentUser.getUsername(), "Products imported from CSV: " + imported);
+        success("Imported " + imported + " product(s). They will be saved to MySQL on logout or exit.");
+    }
+
+    private void exportProductsCsv() throws Exception {
+        Path file = Paths.get(input.readNonBlank("CSV output path: "));
+        ProductCsvService csv = new ProductCsvService(productService);
+        csv.exportTo(file);
+        auditLog.record(currentUser.getUsername(), "Product catalog exported: " + file);
+        success("Catalog exported to " + file.toAbsolutePath().normalize());
+    }
+
+    private void searchProductsByCategory() throws IOException {
+        Category category = chooseCategory();
+        List<Product> matches = jdbcCatalog.findProductsByCategory(category);
+        info("JDBC results for category " + category + ": " + matches.size() + " product(s)");
+        printProducts(matches);
     }
 
     private Category chooseCategory() {
@@ -256,6 +293,17 @@ public class AdminMenu extends MenuHandler {
             System.out.printf("  %d. %s - %d units%n", rank++, entry.getKey(), entry.getValue());
         }
 
+        System.out.println("\nTop customers by spending:");
+        List<Map.Entry<String, BigDecimal>> topCustomers = report.getTopCustomers(5);
+        if (topCustomers.isEmpty()) {
+            System.out.println("  no customer-linked sales yet");
+        }
+        rank = 1;
+        for (Map.Entry<String, BigDecimal> entry : topCustomers) {
+            System.out.printf("  %d. %s - Rs %s%n", rank++, entry.getKey(),
+                    entry.getValue().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
+        }
+
         System.out.println("\nSales per day:");
         Map<java.time.LocalDate, BigDecimal> perDay = new TreeMap<>(report.getSalesPerDay());
         if (perDay.isEmpty()) {
@@ -266,6 +314,24 @@ public class AdminMenu extends MenuHandler {
         }
         System.out.println("\nLow-stock alert:");
         printLowStock();
+        System.out.println("\nRecent inventory movements:");
+        List<InventoryMovement> pending = inventoryService.getPendingMovements();
+        for (int index = pending.size() - 1; index >= Math.max(0, pending.size() - 10); index--) {
+            printMovement(pending.get(index), "PENDING SAVE");
+        }
+        List<InventoryMovement> saved = jdbcCatalog.loadRecentInventoryMovements(10);
+        if (pending.isEmpty() && saved.isEmpty()) {
+            System.out.println("  no stock movements recorded yet");
+        }
+        for (InventoryMovement movement : saved) printMovement(movement, "SAVED");
+    }
+
+    private void printMovement(InventoryMovement movement, String state) {
+        String reference = movement.getReferenceId() == null ? "-" : movement.getReferenceId();
+        System.out.printf("  %s | %s | %s | %s | change %+d | balance %d | ref %s%n",
+                state, movement.getOccurredAt(), movement.getMovementType(), movement.getProductId(),
+                movement.getQuantityChange(), movement.getQuantityAfter(), reference);
+        if ("PENDING SAVE".equals(state)) System.out.println("    (will be saved at logout/exit)");
     }
 
     // ------------------------------------------------------------------- users

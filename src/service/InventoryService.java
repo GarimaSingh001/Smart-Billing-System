@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import model.Product;
+import model.InventoryMovement;
 import util.Inventory;
 import util.ProductComparators;
 
@@ -22,6 +23,7 @@ public final class InventoryService {
     /** Adds positive stock and rejects integer overflow before any mutation. */
     public void receiveStock(String id, int quantity) throws ProductNotFoundException, InvalidInputException {
         inventory.addStock(id, quantity);
+        inventory.recordMovement(id, "RESTOCK", quantity, null);
     }
 
     /** Reports whether an existing product has the requested positive quantity. */
@@ -38,5 +40,10 @@ public final class InventoryService {
         }
         Collections.sort(result, ProductComparators.BY_STOCK);
         return result;
+    }
+
+    /** Returns stock movements not yet written with the next catalog checkpoint. */
+    public List<InventoryMovement> getPendingMovements() {
+        return inventory.getPendingMovements();
     }
 }
