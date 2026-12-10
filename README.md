@@ -38,6 +38,31 @@ each invoice number, date and total. Zero rows are valid on a fresh database. Se
 [MySQL practical walkthrough](docs/mysql-practical.md) for the Workbench steps
 and what to check if MySQL rejects the login.
 
+Run the bounded producer-consumer demonstration without connecting to MySQL:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run-console.ps1 -DemoProducerConsumer
+```
+
+Product CSV import/export is available under Admin > Manage Products. Import accepts
+`product_id,name,category,price,quantity,reorder_level,expiry_date` and validates the
+complete file before adding any rows.
+
+The [CE4 evaluation guide](docs/ce4-evaluation-guide.md#non-jdbc-rubric-demonstrations)
+includes a sample CSV, expected import/export behavior, and the producer-consumer demo
+walkthrough. These demonstrations do not require changing the JDBC setup.
+The [member contribution guide](docs/member-contribution-guide.md) maps project examples
+to the rubric and gives a short rehearsal checklist.
+
+Admin > Manage Products > Search products by category (JDBC) runs a bound category query
+directly against MySQL and maps each result row into a `Product`.
+At checkout, customer phone lookup also queries MySQL with a prepared statement and maps
+the matching row into a `Customer` before linking the invoice.
+If no customer matches, registration inserts a new customer row with a parameterized JDBC
+`INSERT`; the associated invoice ID is saved with the catalog on logout or exit.
+Cashiers can also update a customer's name or phone from the new Update Customer option;
+the update uses a prepared SQL statement and preserves linked invoice IDs.
+
 ## Working features
 
 Login/roles, account management, product CRUD/search/sort, stock receipt/low-stock reporting,

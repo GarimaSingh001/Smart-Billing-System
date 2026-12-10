@@ -23,6 +23,41 @@ activity or the idle deadline, and notifyAll signals activity or logout. Logout
 interrupts and joins the worker. BillingSummary uses lambdas and streams. Repository<T>,
 JdbcCatalog uses a generic table implementation with typed row mapping and prepared inserts.
 
+Producer-consumer coordination is demonstrated by BoundedMessageQueue and
+ProducerConsumerDemo. Run `.\run-console.ps1 -DemoProducerConsumer`. The bounded queue uses
+`while` guarded waits: producers wait while full, consumers wait while empty, and both
+recheck the condition after every wakeup. `put`, `take`, and `close` update state while
+holding the same object's monitor and call `notifyAll()` after changing the condition.
+Closing wakes blocked consumers; they drain queued messages and then receive `null`.
+
+Product CSV import/export is available in Admin > Manage Products. The import parses and
+validates all rows and checks duplicate IDs before adding products to memory. Catalog
+changes follow the existing save flow and reach MySQL on logout or exit.
+
+For a direct JDBC query demonstration, use Admin > Manage Products > Search products by
+category (JDBC). The menu passes a `Category` to `JdbcCatalog.findProductsByCategory`.
+That method binds `category.name()` with `PreparedStatement.setString`, calls
+`executeQuery()`, advances the cursor with `ResultSet.next()`, and reuses `readProduct()`
+to map typed columns into Java objects. The query uses `WHERE category = ?`; the user
+input is a bound value and is not concatenated into SQL.
+
+Customer lookup is part of cashier checkout. `CashierMenu.chooseCustomer()` calls
+`JdbcCatalog.findCustomerByPhone()`, which binds the phone with `setString(1, ...)`, reads
+the matching `ResultSet` row, and constructs a `Customer`. `CustomerService.remember()`
+keeps that JDBC-loaded customer in the session list so the invoice link is included when
+the catalog is saved. A customer registered during the current session is also saved to
+MySQL immediately.
+
+When a phone number is not found, checkout validates the name and phone with
+`CustomerService.prepareCustomer()`, then calls `JdbcCatalog.insertCustomer()`. That method
+binds all customer values and uses `executeUpdate()`; only after the insert succeeds is the
+customer added to the in-memory list. This demonstrates the JDBC create and read paths.
+
+The cashier's Update Customer option demonstrates JDBC update. It looks up the customer by
+phone, validates the replacement name/phone, preserves linked invoice IDs, and calls
+`JdbcCatalog.updateCustomer()`. That method binds each value and runs an `UPDATE` with
+`executeUpdate()`; the session copy is replaced only after the database update succeeds.
+
 The earlier lecture-31 limit is superseded for CE4: BillingSummary demonstrates stream filter/map/reduce, a lambda and method references. Existing simple code remains readable. This project now demonstrates JDBC and text file export.
 
 ## Rubric evidence
@@ -55,6 +90,31 @@ Tests: .\tests\run-billing.ps1 then .\tests\run-menu-smoke.ps1 with the JDK bin 
 8. Log in as admin/admin123. Option 1 manages products, option 2 manages stock (submenu 2 shows low stock), option 3 shows sales reports. Logout 5.
 9. Rejection examples: request more than available stock; tender 1 for a payable bill; export a nonexistent invoice. Show readable errors and verify no extra sale was recorded.
 Rehearse with test data. The automated menu test runs against a separate seeded MySQL schema.
+
+## Non-JDBC rubric demonstrations
+
+### Product CSV import/export
+
+1. Create a UTF-8 text file such as `data/products-demo.csv` with this header and sample rows. Choose product IDs that are not already in the catalog.
+
+```csv
+product_id,name,category,price,quantity,reorder_level,expiry_date
+DEMO901,Demo Yogurt,DAIRY,35.50,12,3,2027-06-30
+DEMO902,Demo Rice,GROCERY,80.00,25,5,
+```
+
+2. Log in as admin, open **Manage Products**, choose **Import products from CSV**, and enter `data/products-demo.csv`.
+3. Expected result: `Imported 2 product(s).` Invalid fields, duplicate IDs, or an existing catalog ID produce a line-specific error; the file is validated before rows are added.
+4. Choose **Export products to CSV** and enter a new path such as `exports/products-demo.csv`. Open the file and confirm the seven columns and expiry values are present. Export uses CREATE_NEW and reports an error instead of overwriting an existing file.
+5. The import adds to the current in-memory catalog. Changes are persisted with the project's regular catalog save on logout or exit. Re-importing the same IDs is expected to be rejected as duplicates.
+
+`ProductCsvService` uses UTF-8 readers/writers and try-with-resources for output. `Product.fromCsv()` converts each row into a `Product` or `PerishableProduct`. The current model disallows commas in product IDs and names, so rows use simple comma-separated fields without quoted commas.
+
+### Producer-consumer monitor demo
+
+Run `powershell -ExecutionPolicy Bypass -File .\run-console.ps1 -DemoProducerConsumer`. This compiles the project and starts the demo without logging in or connecting to MySQL. It uses a capacity-two `BoundedMessageQueue` with one producer and one consumer. Expected result: five `stock-check-*` messages are produced and consumed once each; output order may interleave because both threads run concurrently. The producer closes the queue; the consumer drains remaining messages and exits when `take()` returns `null`.
+
+Explain the guarded conditions: `put()` waits in a `while` loop while full; `take()` waits in a `while` loop while empty. Each method rechecks its condition after waking because a notification does not guarantee that the condition is now true. State changes happen while holding the queue monitor, and `notifyAll()` wakes threads waiting on that monitor. `close()` also calls `notifyAll()` so a waiting consumer can finish.
 
 ## Architecture and data flow
 
