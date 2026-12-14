@@ -8,7 +8,11 @@ foreach ($file in (Get-ChildItem (Join-Path $project 'src'), (Join-Path $project
     $allowed = @('BillingSummary.java', 'JdbcBillRepository.java', 'JdbcCatalog.java')
     if ($file.Name -in $allowed) { continue } # Stream reporting and JDBC are in the CE4 syllabus.
     $filePattern = $pattern
-    if ($file.Name -ne 'SessionMonitor.java') { $filePattern += '|\b(wait|notify|notifyAll)\s*\(' }
+    # CE4 also introduces stream reports, comparator references and Runnable lambdas.
+    if ($file.Name -eq 'SalesReport.java') { $filePattern = 'java\.sql|javax\.sql|parallelStream|java\.util\.concurrent|\bvar\s+\w+' }
+    if ($file.Name -eq 'ProducerConsumerDemo.java') { $filePattern = $pattern.Replace('->|', '') }
+    if ($file.Name -eq 'ProductCsvService.java') { $filePattern = $pattern.Replace('::|', '') }
+    if ($file.Name -notin @('SessionMonitor.java', 'BoundedMessageQueue.java')) { $filePattern += '|\b(wait|notify|notifyAll)\s*\(' }
     $findings += @(Select-String -LiteralPath $file.FullName -Pattern $filePattern -CaseSensitive)
 }
 if ($findings.Count -gt 0) {

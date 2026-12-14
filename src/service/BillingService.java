@@ -124,7 +124,7 @@ public final class BillingService {
         }
         if (inventory != null) {
             for (CartItem line : lines) {
-                inventory.recordMovement(line.getProduct().getProductId(), "SALE",
+                inventory.recordMovement(line.getProduct(), "SALE",
                         -line.getQuantity(), bill.getInvoiceNo());
             }
         }

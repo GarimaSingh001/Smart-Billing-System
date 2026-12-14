@@ -56,8 +56,7 @@ public class Inventory {
     }
 
     /** Queues a movement for the next catalog checkpoint after stock has changed. */
-    public void recordMovement(String productId, String type, int quantityChange, String referenceId) {
-        Product product = findById(productId);
+    public void recordMovement(Product product, String type, int quantityChange, String referenceId) {
         pendingMovements.add(new InventoryMovement(product.getProductId(), type, quantityChange,
                 product.getQuantity(), referenceId, LocalDateTime.now()));
     }

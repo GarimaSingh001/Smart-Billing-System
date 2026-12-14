@@ -104,17 +104,13 @@ public class Product {
 
     /** Serializes a standard six-column row or a seven-column row for a perishable product. */
     public String toCsv() {
-        String fields = String.join(",",
+        return String.join(",",
                 productId,
                 name,
                 category.name(),
                 price.toPlainString(),
                 String.valueOf(quantity),
                 String.valueOf(reorderLevel));
-        if (this instanceof PerishableProduct) {
-            return fields + "," + ((PerishableProduct) this).getExpiryDate();
-        }
-        return fields;
     }
 
     /** Parses a CSV line and constructs a Product or PerishableProduct object. */

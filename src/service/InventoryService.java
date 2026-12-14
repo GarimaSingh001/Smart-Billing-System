@@ -23,7 +23,7 @@ public final class InventoryService {
     /** Adds positive stock and rejects integer overflow before any mutation. */
     public void receiveStock(String id, int quantity) throws ProductNotFoundException, InvalidInputException {
         inventory.addStock(id, quantity);
-        inventory.recordMovement(id, "RESTOCK", quantity, null);
+        inventory.recordMovement(inventory.findById(id), "RESTOCK", quantity, null);
     }
 
     /** Reports whether an existing product has the requested positive quantity. */

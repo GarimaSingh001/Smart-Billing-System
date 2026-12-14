@@ -125,6 +125,22 @@ public class Main {
 
     private static String databaseSetting(String name) throws IOException {
         String value = System.getenv(name);
+        // IntelliJ starts Main directly. Only use the local credential for our local database.
+        if ((value == null || value.isBlank()) && Boolean.getBoolean("supermart.localCredential")
+                && "jdbc:mysql://127.0.0.1:3306/supermart?sslMode=REQUIRED".equals(configuredJdbcUrl())) {
+            String field = "SUPERMART_MYSQL_USER".equals(name) ? "UserName" : "GetNetworkCredential().Password";
+            String script = "$ErrorActionPreference='Stop'; "
+                    + "(Import-Clixml -LiteralPath 'data/mysql-credential.xml')." + field;
+            Process reader = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive",
+                    "-Command", script).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            try (java.io.InputStream output = reader.getInputStream()) {
+                value = new String(output.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).strip();
+                if (reader.waitFor() != 0) throw new IOException("Cannot read local MySQL credential.");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Credential loading interrupted", e);
+            }
+        }
         if (value == null || value.isBlank()) {
             throw new IOException("Run setup-mysql.ps1, then start SuperMart with run-console.ps1.");
         }
