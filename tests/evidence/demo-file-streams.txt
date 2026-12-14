@@ -1,0 +1,5 @@
+Byte stream copied 8 bytes to C:\Users\admin\Desktop\JavaProject\Smart-Billing-System\demo-file-output\sample-copy.bin
+Character stream read from C:\Users\admin\Desktop\JavaProject\Smart-Billing-System\demo-file-output\products-sample.csv:
+product_id,name,category,price,quantity,reorder_level,expiry_date
+DEMO901,Demo Yogurt,DAIRY,35.50,12,3,2027-06-30
+DEMO902,Demo Rice,GROCERY,80.00,25,5,

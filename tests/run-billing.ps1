@@ -5,10 +5,14 @@ try {
     $sources = Get-ChildItem src -Recurse -Filter '*.java' |
         ForEach-Object { $_.FullName }
     $tests = Get-ChildItem tests -Filter '*.java' | ForEach-Object { $_.FullName }
-    & javac --release 21 -d out/billing $sources $tests
+    $jdkCandidates = @('C:\Program Files\Java\jdk-26.0.1\bin', 'C:\Program Files\Java\jdk-26\bin', 'C:\Program Files\Java\jdk-22\bin')
+    $jdkBin = $jdkCandidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'javac.exe') } | Select-Object -First 1
+    if ($jdkBin) { $compiler = Join-Path $jdkBin 'javac.exe'; $runtime = Join-Path $jdkBin 'java.exe' }
+    else { $compiler = (Get-Command javac -ErrorAction Stop).Source; $runtime = (Get-Command java -ErrorAction Stop).Source }
+    & $compiler --release 21 -d out/billing $sources $tests
     if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
-    foreach ($test in @('Ce4BillingTest', 'InventoryServiceTest', 'BillingTest', 'CartItemTest', 'RepositoryTest', 'DiscountTest', 'PaymentTest', 'InsufficientStockExceptionTest', 'test.RunAllTests', 'test.ProductPart1Test', 'test.InventoryPart2Test', 'test.ProductPart3Test')) {
-        & java -cp out/billing $test
+    foreach ($test in @('Ce4BillingTest', 'InventoryServiceTest', 'BillingTest', 'CartItemTest', 'RepositoryTest', 'DiscountTest', 'PaymentTest', 'InsufficientStockExceptionTest', 'test.RunAllTests', 'test.ProductPart1Test', 'test.InventoryPart2Test', 'test.ProductPart3Test', 'ProductCsvServiceTest', 'BoundedMessageQueueTest', 'InventoryMovementTest')) {
+        & $runtime -cp out/billing $test
         if ($LASTEXITCODE -ne 0) { throw "Failed: $test" }
     }
 } finally {

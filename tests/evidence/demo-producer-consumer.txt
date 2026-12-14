@@ -1,0 +1,10 @@
+Producing: stock-check-1
+Producing: stock-check-2
+Producing: stock-check-3
+Producing: stock-check-4
+Consumed: stock-check-1
+Consumed: stock-check-2
+Consumed: stock-check-3
+Consumed: stock-check-4
+Producing: stock-check-5
+Consumed: stock-check-5
