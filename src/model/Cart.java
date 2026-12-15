@@ -14,17 +14,23 @@ public final class Cart {
         if (product == null || quantity <= 0) {
             throw new InvalidInputException("Select a product and a positive quantity.");
         }
+        CartItem existingItem = null;
         for (CartItem item : items) {
             if (item.getProduct().equals(product)) {
-                long combined = (long) item.getQuantity() + quantity;
-                if (combined > Integer.MAX_VALUE) {
-                    throw new InvalidInputException("Quantity is too large.");
-                }
-                item.setQuantity((int) combined);
-                return;
+                existingItem = item;
+                break;
             }
         }
-        items.add(new CartItem(product, quantity));
+
+        if (existingItem == null) {
+            items.add(new CartItem(product, quantity));
+        } else {
+            long combined = (long) existingItem.getQuantity() + quantity;
+            if (combined > Integer.MAX_VALUE) {
+                throw new InvalidInputException("Quantity is too large.");
+            }
+            existingItem.setQuantity((int) combined);
+        }
     }
 
     /** Removes a line or reports that the product is not in this cart. */
