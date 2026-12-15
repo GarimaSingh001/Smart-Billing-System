@@ -281,3 +281,7 @@ describe earlier versions. Existing MySQL snapshots remain readable.
 The active application now stores users, products, customers, and invoices in
 MySQL. Local catalog data was migrated into the new tables. The earlier XML
 storage note describes the previous version.
+
+### CE4 discount simplification
+
+Discount.fixed and Discount.percentage replace the two older discount classes. Both return a lambda for apply. Member C now has 11 production types including BillingSummary and InvoiceExporter.

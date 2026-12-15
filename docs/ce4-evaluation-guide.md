@@ -4,8 +4,9 @@ Evaluation window: 14-18 December 2026. Source: university circular CUIET/CSE/AC
 
 ## Scope and honest status
 
-Exactly two production classes were added to Member C: service.BillingSummary and service.InvoiceExporter. Member C now has 13 production types (including Payment and Discount interfaces). One new test class is test support, not a production feature.
-The existing 11 are CartItem, Cart, Bill, BillingService, Payment, CashPayment, UpiPayment, Discount, PercentageDiscount, FixedDiscount and InsufficientStockException.
+Exactly two production classes were added to Member C: service.BillingSummary and service.InvoiceExporter. Member C now has 11 production types (including Payment and Discount interfaces). One new test class is test support, not a production feature.
+The nine retained types are CartItem, Cart, Bill, BillingService, Payment, CashPayment, UpiPayment, Discount and InsufficientStockException.
+Discount.fixed and Discount.percentage return lambdas implementing Discount.apply. Both options remain available at checkout.
 ## JDBC update
 
 Run setup-mysql.ps1 once to create the local MySQL database and invoice and catalog tables,

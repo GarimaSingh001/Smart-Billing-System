@@ -75,7 +75,7 @@ when more than ten are saved, or enter multiple invoice IDs in option 6.
 SessionMonitor uses timed wait and notifyAll to react to activity and logout.
 Member C owns invoice storage and checkout. The shared JDBC catalog stores
 product, user and customer records. The Admin report reads invoices through BillingService.
-Member C has 13 production types; teammates' classes are retained.
+Member C has 11 production types; teammates' classes are retained.
 
 ## Tests
 
@@ -98,7 +98,7 @@ streams, JDBC and file handling.
 src/model: models; src/service: business logic; src/payment: payment/discount contracts;
 src/repository: MySQL invoice and catalog persistence; src/ui: menus; src/util: shared helpers; tests: integration checks.
 A: users/security/menus. B: products/inventory. C: cart/billing/payments. D: customers/storage/reports.
-The original inventory service integration is shared work, not part of C's 13 types.
+The original inventory service integration is shared work, not part of C's 11 types.
 
 Business records live in MySQL. Exports go to exports/ and are not committed.
 

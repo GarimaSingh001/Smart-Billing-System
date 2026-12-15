@@ -17,9 +17,7 @@ import model.Product;
 import model.User;
 import payment.CashPayment;
 import payment.Discount;
-import payment.FixedDiscount;
 import payment.Payment;
-import payment.PercentageDiscount;
 import payment.UpiPayment;
 import service.AuditLog;
 import service.BillingService;
@@ -248,12 +246,12 @@ public class CashierMenu extends MenuHandler {
         int option = input.readInt("Option [1-" + (rewardAvailable ? 4 : 3) + "]: ",
                 1, rewardAvailable ? 4 : 3);
         switch (option) {
-            case 2: return new PercentageDiscount(input.readMoney("Discount percent: "));
-            case 3: return new FixedDiscount(input.readMoney("Discount amount (Rs): "));
+            case 2: return Discount.percentage(input.readMoney("Discount percent: "));
+            case 3: return Discount.fixed(input.readMoney("Discount amount (Rs): "));
             case 4:
                 success("Loyalty reward selected: 10% off this purchase.");
-                return new PercentageDiscount(new BigDecimal("10"));
-            default: return new FixedDiscount(BigDecimal.ZERO.setScale(2));
+                return Discount.percentage(new BigDecimal("10"));
+            default: return Discount.fixed(BigDecimal.ZERO.setScale(2));
         }
     }
 

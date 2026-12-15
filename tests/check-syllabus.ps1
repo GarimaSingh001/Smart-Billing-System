@@ -10,6 +10,7 @@ foreach ($file in (Get-ChildItem (Join-Path $project 'src'), (Join-Path $project
     $filePattern = $pattern
     # CE4 also introduces stream reports, comparator references and Runnable lambdas.
     if ($file.Name -eq 'SalesReport.java') { $filePattern = 'java\.sql|javax\.sql|parallelStream|java\.util\.concurrent|\bvar\s+\w+' }
+    if ($file.Name -eq 'Discount.java') { $filePattern = $pattern.Replace('->|', '').Replace('@FunctionalInterface|', '') }
     if ($file.Name -eq 'ProducerConsumerDemo.java') { $filePattern = $pattern.Replace('->|', '') }
     if ($file.Name -eq 'ProductCsvService.java') { $filePattern = $pattern.Replace('::|', '') }
     if ($file.Name -notin @('SessionMonitor.java', 'BoundedMessageQueue.java')) { $filePattern += '|\b(wait|notify|notifyAll)\s*\(' }

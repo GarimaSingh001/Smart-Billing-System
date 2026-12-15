@@ -67,7 +67,7 @@ public class BillingTest {
         check(milk.getQuantity() == 10, "Oversell leaves stock unchanged");
         cart.changeQuantity("P1", 2);
         Bill bill = service.checkout(cart, "Cashier, One\nDesk", "WALK-IN",
-                new PercentageDiscount(new BigDecimal("10")), new CashPayment(new BigDecimal("1000")));
+                Discount.percentage(new BigDecimal("10")), new CashPayment(new BigDecimal("1000")));
         expect("945.00", bill.getTotal()); expect("45.00", bill.getTax());
         check(bill.getInvoiceNo().equals("SM-0008"), "Failures do not consume invoice numbers");
         check(milk.getQuantity() == 8 && cart.isEmpty(), "Successful stock deduction and cart clear");
@@ -103,7 +103,7 @@ public class BillingTest {
         });
         check(milk.getQuantity() == old && soap.getQuantity() == 1, "All lines checked before deduction");
         cart.changeQuantity("P2", 1); cart.removeItem("P1");
-        Bill free = service.checkout(cart, "cashier", "C1", new FixedDiscount(new BigDecimal("500")), new CashPayment(BigDecimal.ZERO));
+        Bill free = service.checkout(cart, "cashier", "C1", Discount.fixed(new BigDecimal("500")), new CashPayment(BigDecimal.ZERO));
         expect("0.00", free.getTotal()); expect("0.00", free.getTax());
         check(soap.getQuantity() == 0, "Freshly added product available to checkout");
         Cart overflow = new Cart(); overflow.addItem(milk, Integer.MAX_VALUE);
@@ -142,7 +142,7 @@ public class BillingTest {
         check(inventory.findById("P3").getQuantity() == 3, "Live inventory includes products added after service creation");
         System.out.println("PASS: " + checks + " cart, billing, snapshot and persistence checks.");
     }
-    private static Discount none() { return new FixedDiscount(BigDecimal.ZERO); }
+    private static Discount none() { return Discount.fixed(BigDecimal.ZERO); }
     private static void expect(String amount, BigDecimal actual) { check(new BigDecimal(amount).equals(actual), amount + " != " + actual); }
     private static void check(boolean value, String message) { if (!value) { throw new AssertionError(message); } checks++; }
     private interface Attempt { void run() throws Exception; }
