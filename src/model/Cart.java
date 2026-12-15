@@ -7,7 +7,7 @@ import java.util.List;
 
 /** Holds cart lines; adding the same product ID increases its quantity. */
 public final class Cart {
-    private final List<CartItem> items = new ArrayList<>();
+    List<CartItem> items = new ArrayList<>();
 
     /** Adds a positive quantity, checking overflow before changing an existing line. */
     public void addItem(Product product, int quantity) throws InvalidInputException {
