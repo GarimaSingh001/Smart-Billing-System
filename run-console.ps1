@@ -3,14 +3,10 @@ param([switch]$CheckDatabase, [switch]$DemoProducerConsumer, [switch]$DemoFileSt
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
-    $jdk = 'C:\Program Files\Java\jdk-26\bin'
-    if (Test-Path -LiteralPath "$jdk\javac.exe") {
-        $compiler = "$jdk\javac.exe"
-        $runtime = "$jdk\java.exe"
-    } else {
-        $compiler = (Get-Command javac -ErrorAction Stop).Source
-        $runtime = (Get-Command java -ErrorAction Stop).Source
-    }
+    $jdkCandidates = @('C:\Program Files\Java\jdk-26.0.1\bin', 'C:\Program Files\Java\jdk-26\bin', 'C:\Program Files\Java\jdk-22\bin')
+    $jdkBin = $jdkCandidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'javac.exe') } | Select-Object -First 1
+    if ($jdkBin) { $compiler = Join-Path $jdkBin 'javac.exe'; $runtime = Join-Path $jdkBin 'java.exe' }
+    else { $compiler = (Get-Command javac -ErrorAction Stop).Source; $runtime = (Get-Command java -ErrorAction Stop).Source }
     $sources = (Get-ChildItem src -Recurse -Filter '*.java').FullName
     & $compiler --release 21 -d out/console $sources
     if ($LASTEXITCODE -ne 0) { throw 'Compilation failed.' }

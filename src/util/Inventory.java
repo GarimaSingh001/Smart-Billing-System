@@ -57,8 +57,12 @@ public class Inventory {
 
     /** Queues a movement for the next catalog checkpoint after stock has changed. */
     public void recordMovement(Product product, String type, int quantityChange, String referenceId) {
-        pendingMovements.add(new InventoryMovement(product.getProductId(), type, quantityChange,
-                product.getQuantity(), referenceId, LocalDateTime.now()));
+        if (product == null) throw new IllegalArgumentException("Movement product is required.");
+        Product current = products.get(key(product.getProductId()));
+        if (current == null) throw new IllegalArgumentException("Movement product is not in this inventory.");
+        if (current != product) throw new IllegalArgumentException("Movement product is not in this inventory.");
+        pendingMovements.add(new InventoryMovement(current.getProductId(), type, quantityChange,
+                current.getQuantity(), referenceId, LocalDateTime.now()));
     }
 
     /** Returns a copy of movements waiting to be committed with the catalog. */

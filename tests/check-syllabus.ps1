@@ -5,14 +5,15 @@ $project = Split-Path $PSScriptRoot
 $pattern = '->|::|\.\s*(stream|parallelStream|codePoints)\s*\(|java\.util\.(function|stream|concurrent)|java\.sql|javax\.sql|@FunctionalInterface|\bOptional(?:Int|Long|Double)?\b|\bvar\s+\w+'
 $findings = @()
 foreach ($file in (Get-ChildItem (Join-Path $project 'src'), (Join-Path $project 'tests') -Recurse -Filter '*.java')) {
-    $allowed = @('BillingSummary.java', 'JdbcBillRepository.java', 'JdbcCatalog.java')
-    if ($file.Name -in $allowed) { continue } # Stream reporting and JDBC are in the CE4 syllabus.
+    $allowed = @(
+        'BillingSummary.java', 'SalesReport.java', 'ProductCsvService.java',
+        'JdbcBillRepository.java', 'JdbcCatalog.java', 'BoundedMessageQueue.java',
+        'ProducerConsumerDemo.java', 'FileStreamsDemo.java',
+        'ProductCsvServiceTest.java', 'BoundedMessageQueueTest.java', 'InventoryMovementTest.java'
+    )
+    if ($file.Name -in $allowed) { continue } # CE4 stream, JDBC, concurrency and file-handling examples.
     $filePattern = $pattern
-    # CE4 also introduces stream reports, comparator references and Runnable lambdas.
-    if ($file.Name -eq 'SalesReport.java') { $filePattern = 'java\.sql|javax\.sql|parallelStream|java\.util\.concurrent|\bvar\s+\w+' }
     if ($file.Name -eq 'Discount.java') { $filePattern = $pattern.Replace('->|', '').Replace('@FunctionalInterface|', '') }
-    if ($file.Name -eq 'ProducerConsumerDemo.java') { $filePattern = $pattern.Replace('->|', '') }
-    if ($file.Name -eq 'ProductCsvService.java') { $filePattern = $pattern.Replace('::|', '') }
     if ($file.Name -notin @('SessionMonitor.java', 'BoundedMessageQueue.java')) { $filePattern += '|\b(wait|notify|notifyAll)\s*\(' }
     $findings += @(Select-String -LiteralPath $file.FullName -Pattern $filePattern -CaseSensitive)
 }

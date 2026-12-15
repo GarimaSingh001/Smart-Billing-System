@@ -102,7 +102,7 @@ public class Product {
         return quantity <= reorderLevel;
     }
 
-    /** Serializes a standard six-column row or a seven-column row for a perishable product. */
+    /** Serializes this regular product into the standard six-column CSV row. */
     public String toCsv() {
         return String.join(",",
                 productId,

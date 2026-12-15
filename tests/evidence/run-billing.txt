@@ -1,0 +1,371 @@
+PASS: source policy; CE4 report streams, monitor signaling and JDBC allowed, earlier modules retain lecture 1-31 style.
+PASS: CE4 summary, filtering, validation, export and failure checks.
+PASS: 31 product and inventory service checks.
+PASS: 35 cart, billing, snapshot and persistence checks.
+19.99 x 3 = 59.97
+PASS: totals, rounding, updates and invalid inputs verified.
+PASS  products: save then reload gives same count
+PASS  products: reload preserves product fields
+PASS  users: reload identical
+PASS  customers: bill ids survive reload
+PASS  missing file: loads as empty list
+PASS  missing file: file now exists
+PASS  malformed: valid lines still loaded
+PASS  malformed: two warnings recorded
+PASS  bills: two bills reloaded
+PASS  bills: last invoice number is 2
+PASS  report: bill count 2
+PASS  report: total equals sum of saved bills (1785.00)
+PASS  report: best seller is Rice with 3 units
+PASS  report: two days of sales
+PASS  report: low stock finds nothing here
+
+--- sample invoice ---
+====================================================
+                     SUPERMART
+====================================================
+Invoice : SM-0001
+Date    : 20-11-2026 10:30
+Cashier : cashier
+Customer: WALK-IN
+----------------------------------------------------
+Product                 Qty      Price      Amount
+----------------------------------------------------
+Rice                      2     500.00     1000.00
+----------------------------------------------------
+Subtotal                                     1000.00
+Discount                                     -100.00
+Tax                                            45.00
+TOTAL                                         945.00
+----------------------------------------------------
+Payment mode: CASH
+          Thank you for shopping with us!
+====================================================
+PASS  customer: first id is C001
+PASS  customer: bill linked
+PASS  customer: duplicate phone rejected
+PASS  customer: bad phone rejected
+
+Passed: 19  Failed: 0
+10% discount on 1000.00 = 100.00
+Fixed discount of 50.00 on 20.00 = 20.00
+PASS: 22 discount checks.
+Cash: 1000.00 tendered for 945.00 gives 55.00 change.
+UPI: simulated validation only; no money transferred.
+PASS: 32 payment checks.
+Insufficient stock for product P001: requested 5, available 2.
+PASS: exception caught and stock details verified.
+
+PasswordUtilTest
+  PASS  known SHA-256 vector for 'abc'
+  PASS  hash is 64 lowercase hex characters
+  PASS  hash is deterministic
+  PASS  different passwords give different hashes
+  PASS  hash never equals the plain text
+  PASS  verify accepts the right password
+  PASS  verify rejects a wrong password
+  PASS  verify rejects null input
+  PASS  policy accepts 6 characters
+  PASS  policy rejects 5 characters
+  PASS  policy rejects blank
+  PASS  hash(null) is rejected
+
+UserTest
+  PASS  Admin is a User with role ADMIN
+  PASS  Cashier has role CASHIER
+  PASS  menu titles differ by role (polymorphism)
+  PASS  correct password accepted
+  PASS  wrong password rejected
+  PASS  toString never shows the hash
+  PASS  CSV round trip keeps username
+  PASS  CSV round trip creates the right subclass
+  PASS  CSV round trip keeps the password valid
+  PASS  CSV never contains the plain password
+  PASS  fromCsv builds a Cashier for role CASHIER
+  PASS  blank CSV line rejected
+  PASS  wrong column count rejected
+  PASS  unknown role rejected
+  PASS  plain-text password in CSV rejected
+  PASS  users with the same name (any case) are equal
+  PASS  sort order: admins first, then cashiers by name
+
+AuthServiceTest - login
+  PASS  admin logs in with admin/admin123
+  PASS  cashier logs in with cashier/cash123
+  PASS  username is case-insensitive
+  PASS  username is trimmed
+  PASS  wrong password rejected
+  PASS  unknown user rejected
+  PASS  blank username rejected
+  PASS  blank password rejected
+  PASS  wrong-password message shows attempts left
+  PASS  message does not reveal the real password
+
+AuthServiceTest - lockout after 3 failures
+  PASS  failure 1 is reported
+  PASS  failure 2 is reported
+  PASS  not locked after 2 failures
+  PASS  3rd failure says account is locked
+  PASS  account is locked after 3 failures
+  PASS  locked account rejects even the correct password
+  PASS  other accounts are not affected
+  PASS  admin can unlock the account
+  PASS  unlocked user can log in again
+  PASS  first failure counted
+  PASS  counter restarts after a successful login (1)
+  PASS  counter restarts after a successful login (2)
+
+AuthServiceTest - user management
+  PASS  new user gets the next id
+  PASS  new user can log in
+  PASS  user list has 3 entries
+  PASS  duplicate username rejected
+  PASS  short password rejected
+  PASS  bad username rejected
+  PASS  null role rejected
+  PASS  cannot delete yourself
+  PASS  cannot delete unknown user
+  PASS  deleted user is gone
+  PASS  deleted user cannot log in
+  PASS  last administrator cannot be deleted
+  PASS  old password stops working
+  PASS  new password works
+  PASS  change with wrong current password rejected
+  PASS  change to weak password rejected
+  PASS  admin reset works
+
+AuthServiceTest - audit log
+  PASS  successful login is logged
+  PASS  log keeps only its capacity
+  PASS  newest event comes first
+  PASS  capacity 0 rejected
+
+AuthServiceConcurrencyTest (40 threads)
+  PASS  exactly 2 'attempts left' replies
+  PASS  exactly 1 thread caused the lock
+  PASS  all other threads were refused as locked
+  PASS  account ends up locked
+
+SessionMonitorTest
+  PASS  thread state is NEW before start
+  PASS  thread is alive and sleeping/polling after start
+  PASS  not expired right after start
+  PASS  activity keeps the session alive (600 ms > 400 ms timeout)
+  PASS  session expires after inactivity
+  PASS  touch cannot revive an expired session
+  PASS  monitor thread is TERMINATED after expiry and stop
+  PASS  stop() interrupts and joins the thread
+  PASS  a stopped session did not expire
+  PASS  zero timeout rejected
+
+ConsoleInputTest
+n: [ERROR] 'abc' is not a valid whole number.
+n: [ERROR] Please enter a number between 1 and 5.
+n: [ERROR] Please enter a number between 1 and 5.
+n:   PASS  readInt skips letters and out-of-range values
+n: [ERROR] Please enter a number between 1 and 2147483647.
+n:   PASS  readPositiveInt rejects 0
+s: [ERROR] This field cannot be empty.
+s: [ERROR] This field cannot be empty.
+s:   PASS  readNonBlank skips empty lines
+m:   PASS  readMoney rounds HALF_UP to 2 decimals
+m: [ERROR] 'abc' is not a valid amount (example: 49.50).
+m: [ERROR] '-5' is not a valid amount (example: 49.50).
+m:   PASS  readMoney rejects text and negatives
+m:   PASS  optional money: blank means keep
+n:   PASS  optional int: value is returned
+ok? (y/n): [ERROR] Please answer y or n.
+ok? (y/n):   PASS  yes/no accepts 'Yes'
+ok? (y/n):   PASS  yes/no accepts 'n'
+n: [ERROR] 'abc' is not a valid whole number.
+n:   PASS  end of input is reported, not an endless loop
+x:   PASS  input works before the timeout
+x:   PASS  input after the idle timeout ends the session
+
+Result: 98 passed, 0 failed
+Starting Member B - Part 1 Unit Tests (Product & Category)...
+
+--- Test 1 & 2: Creation and Getters ---
+  PASS: Product ID getter
+  PASS: Product name getter
+  PASS: Product category getter
+  PASS: Product price getter
+  PASS: Product quantity getter
+  PASS: Product reorderLevel getter
+
+--- Test 3: setPrice() ---
+  PASS: Price updated to 425.50
+  PASS: Price rounded and scaled to 2 decimals (430.00)
+
+--- Test 4: setQuantity() ---
+  PASS: Quantity updated to 65
+  PASS: Quantity updated to 0
+
+--- Test 5 & 6: isLowStock() ---
+  PASS: isLowStock() returns true when quantity == reorderLevel
+  PASS: isLowStock() returns false when quantity > reorderLevel
+  PASS: isLowStock() returns true when quantity < reorderLevel
+
+--- Test 7: toCsv() ---
+  PASS: toCsv() matches 6-column format
+
+--- Test 8: fromCsv() ---
+  PASS: Parsed ID
+  PASS: Parsed Name
+  PASS: Parsed Category
+  PASS: Parsed Price
+  PASS: Parsed Quantity
+  PASS: Parsed ReorderLevel
+
+--- Test 9: Invalid Price and Malformed CSV Handling ---
+  PASS: Reject null price in constructor
+  PASS: Reject negative price in constructor
+  PASS: Reject zero price in constructor
+  PASS: Reject null price in setPrice
+  PASS: Reject negative price in setPrice
+  PASS: Reject zero price in setPrice
+  PASS: Reject negative quantity in constructor
+  PASS: Reject negative quantity in setQuantity
+  PASS: Reject null ID
+  PASS: Reject blank ID
+  PASS: Reject comma in ID
+  PASS: Reject null name
+  PASS: Reject blank name
+  PASS: Reject comma in name
+  PASS: Reject null CSV line
+  PASS: Reject blank CSV line
+  PASS: Reject CSV with 5 columns
+  PASS: Reject CSV with 7 columns
+  PASS: Reject invalid price in CSV
+  PASS: Reject invalid quantity in CSV
+  PASS: Reject invalid reorder level in CSV
+  PASS: Reject unknown category in CSV
+
+--- Test 10: Category Sample Tax Rates ---
+  PASS: GROCERY tax rate is 0.00%
+  PASS: DAIRY tax rate is 5.00%
+  PASS: BEVERAGE tax rate is 12.00%
+  PASS: PERSONAL_CARE tax rate is 18.00%
+  PASS: HOUSEHOLD tax rate is 18.00%
+  PASS: SNACKS tax rate is 5.00%
+
+-------------------------------------------
+Test Summary: 48 passed, 0 failed
+-------------------------------------------
+Starting Member B - Part 2 Unit Tests (Inventory & Validator)...
+
+--- Test 1: Add product and find by ID ---
+  PASS: Found product matches added product
+  PASS: Found product has correct name
+
+--- Test 2: exists() method ---
+  PASS: exists() returns true for P002
+  PASS: exists() returns false for P999
+  PASS: exists() returns false for null
+  PASS: exists() returns false for blank
+
+--- Test 3: getAll() returns an independent copy ---
+  PASS: Initial list contains 1 item
+  PASS: Clearing returned list does not affect inventory
+  PASS: Adding to returned list does not affect inventory
+
+--- Test 4: Missing product ID throws ProductNotFoundException ---
+  PASS: ProductNotFoundException thrown with missing ID in message
+  PASS: ProductNotFoundException thrown for null ID
+
+--- Test 5: Reducing stock by valid amount ---
+  PASS: Stock reduced from 50 to 30
+  PASS: Stock reduced from 30 to 0
+
+--- Test 6: Overselling throws InsufficientStockException ---
+  PASS: InsufficientStockException message mentions requested (16) and available (15)
+
+--- Test 7: Oversell rejection leaves original stock unchanged ---
+  PASS: Stock remained untouched at 25 after rejected oversell attempt
+
+--- Test 8: Adding valid stock increases quantity ---
+  PASS: Stock increased from 10 to 25
+
+--- Test 9: Adding zero or negative stock is rejected ---
+  PASS: addStock with 0 throws InvalidInputException
+  PASS: addStock with negative qty throws InvalidInputException
+  PASS: Stock remains 20 after rejected addStock operations
+
+--- Test 10: ProductValidator rejects duplicate ID ---
+  PASS: InvalidInputException message mentions duplicate ID
+
+--- Test 11: ProductValidator rejects blank ID and name ---
+  PASS: Blank product ID rejected by ProductValidator
+  PASS: Blank product name rejected by ProductValidator
+
+--- Test 12: ProductValidator rejects zero and negative price ---
+  PASS: Zero price rejected by ProductValidator
+  PASS: Negative price rejected by ProductValidator
+  PASS: Null price rejected by ProductValidator
+
+--- Test 13: ProductValidator rejects negative quantity and reorder level ---
+  PASS: Negative quantity rejected by ProductValidator
+  PASS: Negative reorder level rejected by ProductValidator
+
+--- Extra Check: ProductValidator accepts valid product ---
+  PASS: Valid product passes ProductValidator
+
+-------------------------------------------
+Test Summary: 28 passed, 0 failed
+-------------------------------------------
+Starting Member B - Part 3 Unit Tests (PerishableProduct & Comparators)...
+
+--- Test 1 & 2: Create PerishableProduct & getExpiryDate ---
+  PASS: PerishableProduct created and ID matches
+  PASS: PerishableProduct is an instance of Product
+  PASS: getExpiryDate() returns expected date
+
+--- Test 3: isExpired() returns true for past date ---
+  PASS: isExpired() is true for date 3 days ago
+
+--- Test 4: isExpired() returns false for future date ---
+  PASS: isExpired() is false for date 7 days in future
+
+--- Test 5: PerishableProduct toCsv() produces 7 columns ---
+  PASS: toCsv() matches expected 7-column format
+  PASS: toCsv() split has exactly 7 parts
+
+--- Test 6: Product.fromCsv() reconstructs PerishableProduct from 7 columns ---
+  PASS: Constructed object is an instance of PerishableProduct
+  PASS: Product ID is P005
+  PASS: Product Name matches
+  PASS: Category is DAIRY
+  PASS: Price is 66.00
+  PASS: Quantity is 60
+  PASS: Reorder level is 20
+  PASS: Expiry date is 2026-12-05
+
+--- Test 7: Product.fromCsv() reconstructs normal Product from 6 columns ---
+  PASS: Constructed object is regular Product
+  PASS: Product ID is P001
+  PASS: Category is GROCERY
+  PASS: Price is 520.00
+  PASS: Quantity is 40
+  PASS: Reorder level is 10
+
+--- Test 8: Sorting by BY_NAME ---
+  PASS: 1st after name sort: Almonds 500g
+  PASS: 2nd after name sort: Basmati Rice 5kg
+  PASS: 3rd after name sort: Sugar 1kg
+
+--- Test 9: Sorting by BY_PRICE (low to high) ---
+  PASS: Lowest price: Salt (25.00)
+  PASS: Middle price: Dal (145.00)
+  PASS: Highest price: Rice (520.00)
+
+--- Test 10: Sorting by BY_STOCK (low to high) ---
+  PASS: Lowest stock: Item B (5)
+  PASS: Middle stock: Item C (30)
+  PASS: Highest stock: Item A (75)
+
+-------------------------------------------
+Test Summary: 30 passed, 0 failed
+-------------------------------------------
+PASS: ProductCsvServiceTest (10 checks)
+PASS: BoundedMessageQueueTest (6 checks)
+PASS: InventoryMovementTest (6 checks)
