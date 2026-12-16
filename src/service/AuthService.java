@@ -2,6 +2,7 @@ package service;
 
 import exception.AuthenticationException;
 import exception.InvalidInputException;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -15,6 +16,8 @@ import model.Admin;
 import model.Cashier;
 import model.Role;
 import model.User;
+import model.LoginEvent;
+import repository.JdbcLoginHistoryRepository;
 import util.PasswordUtil;
 
 /**
@@ -32,10 +35,18 @@ public class AuthService {
     private final Map<String, Integer> failedAttempts = new HashMap<>();
     private final Set<String> lockedUsers = new HashSet<>();
     private final AuditLog auditLog;
+    private final JdbcLoginHistoryRepository loginHistoryRepository;
 
     /** Creates the service from the users loaded by UserRepository; duplicates by username are ignored. */
     public AuthService(List<User> initialUsers, AuditLog auditLog) {
+        this(initialUsers, auditLog, null);
+    }
+
+    /** Creates the service with optional persistent login-history storage. */
+    public AuthService(List<User> initialUsers, AuditLog auditLog,
+                       JdbcLoginHistoryRepository loginHistoryRepository) {
         this.auditLog = auditLog;
+        this.loginHistoryRepository = loginHistoryRepository;
         for (User user : initialUsers) {
             users.putIfAbsent(key(user.getUsername()), user);
         }
@@ -57,11 +68,11 @@ public class AuthService {
         }
         User user = users.get(key);
         if (user == null) {
-            auditLog.record(key, "Login failed: unknown username");
+            recordEvent(key, "LOGIN_FAILURE", "Login failed: unknown username");
             throw new AuthenticationException("Invalid username or password.");
         }
         if (lockedUsers.contains(key)) {
-            auditLog.record(key, "Login refused: account locked");
+            recordEvent(key, "LOGIN_BLOCKED", "Login refused: account locked");
             throw new AuthenticationException("Account '" + user.getUsername() + "' is locked after "
                     + MAX_FAILED_ATTEMPTS + " failed attempts. Ask an administrator to unlock it.");
         }
@@ -69,10 +80,10 @@ public class AuthService {
             Integer previous = failedAttempts.get(key);
             int failures = previous == null ? 1 : previous + 1;
             failedAttempts.put(key, failures);
-            auditLog.record(key, "Login failed (" + failures + "/" + MAX_FAILED_ATTEMPTS + ")");
+            recordEvent(key, "LOGIN_FAILURE", "Login failed (" + failures + "/" + MAX_FAILED_ATTEMPTS + ")");
             if (failures >= MAX_FAILED_ATTEMPTS) {
                 lockedUsers.add(key);
-                auditLog.record(key, "Account locked");
+                recordEvent(key, "ACCOUNT_LOCKED", "Account locked after repeated failed attempts");
                 throw new AuthenticationException("Too many failed attempts. Account '"
                         + user.getUsername() + "' is now locked.");
             }
@@ -80,7 +91,7 @@ public class AuthService {
                     + (MAX_FAILED_ATTEMPTS - failures) + " attempt(s) left.");
         }
         failedAttempts.remove(key);
-        auditLog.record(key, "Login successful (" + user.getRole() + ")");
+        recordEvent(user.getUsername(), "LOGIN_SUCCESS", "Login successful (" + user.getRole() + ")");
         return user;
     }
 
@@ -93,7 +104,7 @@ public class AuthService {
             throw new InvalidInputException("Username '" + user.getUsername() + "' already exists.");
         }
         users.put(key(user.getUsername()), user);
-        auditLog.record("system", "User added: " + user.getUsername());
+        recordEvent("system", "USER_CREATED", "User added: " + user.getUsername());
     }
 
     /** Validates the input, hashes the password and creates a new Admin or Cashier with a generated id. */
@@ -127,7 +138,7 @@ public class AuthService {
         }
         failedAttempts.remove(key(username));
         lockedUsers.remove(key(username));
-        auditLog.record(actorName(actingUser), "User deleted: " + target.getUsername());
+        recordEvent(actorName(actingUser), "USER_DELETED", "User deleted: " + target.getUsername());
     }
 
     /** Sets a new password for a user (admin action) and clears any lock. */
@@ -137,26 +148,26 @@ public class AuthService {
         validatePassword(newPlainPassword);
         target.setPasswordHash(PasswordUtil.hash(newPlainPassword));
         clearLock(key(username));
-        auditLog.record(actorName(actingUser), "Password reset for " + target.getUsername());
+        recordEvent(actorName(actingUser), "PASSWORD_RESET", "Password reset for " + target.getUsername());
     }
 
     /** Lets a logged-in user change their own password after confirming the old one. */
     public synchronized void changePassword(User user, String oldPlain, String newPlain)
             throws AuthenticationException, InvalidInputException {
         if (!user.checkPassword(oldPlain)) {
-            auditLog.record(user.getUsername(), "Password change refused: wrong current password");
+            recordEvent(user.getUsername(), "PASSWORD_CHANGE_REJECTED", "Password change refused: wrong current password");
             throw new AuthenticationException("Current password is incorrect.");
         }
         validatePassword(newPlain);
         user.setPasswordHash(PasswordUtil.hash(newPlain));
-        auditLog.record(user.getUsername(), "Password changed");
+        recordEvent(user.getUsername(), "PASSWORD_CHANGED", "Password changed");
     }
 
     /** Unlocks an account that was blocked after too many failed logins. */
     public synchronized void unlock(String username, User actingUser) throws InvalidInputException {
         User target = requireExisting(username);
         clearLock(key(username));
-        auditLog.record(actorName(actingUser), "Account unlocked: " + target.getUsername());
+        recordEvent(actorName(actingUser), "ACCOUNT_UNLOCKED", "Account unlocked: " + target.getUsername());
     }
 
     /** Returns true when the account is currently locked. */
@@ -184,6 +195,23 @@ public class AuthService {
     /** Returns the audit log used by this service. */
     public AuditLog getAuditLog() {
         return auditLog;
+    }
+
+    /** Returns recent persisted security events; an empty list is returned when persistence is not configured. */
+    public synchronized List<LoginEvent> getRecentLoginEvents(int limit) throws IOException {
+        if (loginHistoryRepository == null) return Collections.emptyList();
+        return loginHistoryRepository.findRecent(limit);
+    }
+
+    private void recordEvent(String actor, String eventType, String description) {
+        auditLog.record(actor, description);
+        if (loginHistoryRepository == null) return;
+        try {
+            loginHistoryRepository.save(new LoginEvent(actor, eventType, description));
+        } catch (IOException failure) {
+            // Authentication should remain available if history storage is temporarily unavailable.
+            auditLog.record("system", "Login history could not be saved: " + failure.getMessage());
+        }
     }
 
     private void clearLock(String key) {

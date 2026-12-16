@@ -15,6 +15,7 @@ import java.util.TreeMap;
 import model.Category;
 import model.Product;
 import model.InventoryMovement;
+import model.LoginEvent;
 import model.Role;
 import model.User;
 import service.BillingService;
@@ -412,10 +413,24 @@ public class AdminMenu extends MenuHandler {
     }
 
     private void showAuditLog() {
-        List<String> entries = authService.getAuditLog().getRecent(20);
-        if (entries.isEmpty()) {
-            info("The audit log is empty.");
+        try {
+            List<LoginEvent> events = authService.getRecentLoginEvents(20);
+            if (events.isEmpty()) {
+                info("No persisted security events have been recorded yet.");
+                return;
+            }
+            System.out.printf("%-19s %-18s %-12s %s%n", "Time", "Username", "Event", "Description");
+            System.out.println("-".repeat(92));
+            for (LoginEvent event : events) {
+                System.out.printf("%-19s %-18s %-12s %s%n", event.getOccurredAt(),
+                        event.getUsername(), event.getEventType(), event.getDescription());
+            }
+        } catch (IOException failure) {
+            error("Could not load saved login history: " + failure.getMessage());
+            info("Recent in-memory audit entries:");
+            for (String entry : authService.getAuditLog().getRecent(20)) {
+                System.out.println(entry);
+            }
         }
-        for (String entry : entries) { System.out.println(entry); }
     }
 }

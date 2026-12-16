@@ -9,6 +9,7 @@ import model.User;
 import repository.BillRepository;
 import repository.JdbcBillRepository;
 import repository.JdbcCatalog;
+import repository.JdbcLoginHistoryRepository;
 import service.AuditLog;
 import service.AuthService;
 import service.BillingService;
@@ -91,6 +92,8 @@ public class Main {
         String username = databaseSetting("SUPERMART_MYSQL_USER");
         String password = databaseSetting("SUPERMART_MYSQL_PASSWORD");
         catalog = new JdbcCatalog(jdbcUrl, username, password);
+        JdbcLoginHistoryRepository loginHistoryRepository =
+                new JdbcLoginHistoryRepository(jdbcUrl, username, password);
         BillRepository billRepository = new JdbcBillRepository(jdbcUrl, username, password);
         int lastInvoiceNumber = billRepository.getLastInvoiceNumber();
         System.out.println("[INFO] Storage: JDBC (MySQL)");
@@ -101,7 +104,7 @@ public class Main {
         List<Product> products = catalog.products().loadAll();
         List<Customer> customers = catalog.customers().loadAll();
 
-        authService = new AuthService(users, auditLog);
+        authService = new AuthService(users, auditLog, loginHistoryRepository);
         inventory = new Inventory();
         for (Product product : products) {
             inventory.addProduct(product);
