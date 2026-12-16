@@ -27,11 +27,24 @@ try {
     $sql = $schema + @"
 
 CREATE USER IF NOT EXISTS 'supermart_app'@'127.0.0.1' IDENTIFIED BY '$password' REQUIRE SSL;
+ALTER USER 'supermart_app'@'127.0.0.1' IDENTIFIED BY '$password' REQUIRE SSL;
+CREATE USER IF NOT EXISTS 'supermart_app'@'localhost' IDENTIFIED BY '$password' REQUIRE SSL;
+ALTER USER 'supermart_app'@'localhost' IDENTIFIED BY '$password' REQUIRE SSL;
 GRANT SELECT, INSERT, DELETE ON supermart.invoices TO 'supermart_app'@'127.0.0.1';
 GRANT SELECT, INSERT, DELETE ON supermart.users TO 'supermart_app'@'127.0.0.1';
 GRANT SELECT, INSERT, DELETE ON supermart.products TO 'supermart_app'@'127.0.0.1';
 GRANT SELECT, INSERT, UPDATE, DELETE ON supermart.customers TO 'supermart_app'@'127.0.0.1';
 GRANT SELECT, INSERT ON supermart.inventory_movements TO 'supermart_app'@'127.0.0.1';
+
+
+GRANT SELECT, INSERT ON supermart.login_history TO 'supermart_app'@'127.0.0.1';
+
+GRANT SELECT, INSERT, DELETE ON supermart.invoices TO 'supermart_app'@'localhost';
+GRANT SELECT, INSERT, DELETE ON supermart.users TO 'supermart_app'@'localhost';
+GRANT SELECT, INSERT, DELETE ON supermart.products TO 'supermart_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON supermart.customers TO 'supermart_app'@'localhost';
+GRANT SELECT, INSERT ON supermart.inventory_movements TO 'supermart_app'@'localhost';
+GRANT SELECT, INSERT ON supermart.login_history TO 'supermart_app'@'localhost';
 "@
     $setupOutput = ($sql + [Environment]::NewLine + $seed) | & $mysql @connection "--user=$AdminUser" 2>&1
     if ($LASTEXITCODE -ne 0) {
