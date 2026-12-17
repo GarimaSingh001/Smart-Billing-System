@@ -11,7 +11,7 @@ import java.util.List;
 import model.Bill;
 
 /** Stores complete invoice snapshots in MySQL. */
-public final class JdbcBillRepository extends BillRepository {
+public final class JdbcBillRepository implements BillRepository {
     private static final String INSERT = "INSERT INTO invoices (invoice_no, snapshot) VALUES (?, ?)";
     private final String url;
     private final String username;
@@ -45,6 +45,21 @@ public final class JdbcBillRepository extends BillRepository {
             throw new IOException("Could not read JDBC invoices: " + failure.getMessage(), failure);
         }
         return bills;
+    }
+
+    @Override
+    public int getLastInvoiceNumber() throws IOException {
+        int max = 0;
+        for (Bill bill : loadAll()) {
+            String number = bill.getInvoiceNo();
+            int dash = number.lastIndexOf('-');
+            try {
+                max = Math.max(max, Integer.parseInt(number.substring(dash + 1)));
+            } catch (NumberFormatException | IndexOutOfBoundsException failure) {
+                throw new IOException("Invalid invoice number in MySQL: " + number, failure);
+            }
+        }
+        return max;
     }
 
     @Override

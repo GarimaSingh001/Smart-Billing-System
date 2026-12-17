@@ -37,7 +37,7 @@ public class AuthService {
     private final AuditLog auditLog;
     private final JdbcLoginHistoryRepository loginHistoryRepository;
 
-    /** Creates the service from the users loaded by UserRepository; duplicates by username are ignored. */
+    /** Creates the service from persisted users; duplicates by username are ignored. */
     public AuthService(List<User> initialUsers, AuditLog auditLog) {
         this(initialUsers, auditLog, null);
     }

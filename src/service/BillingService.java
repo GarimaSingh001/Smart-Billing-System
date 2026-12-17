@@ -61,9 +61,6 @@ public final class BillingService {
             return List.of();
         }
         List<Bill> bills = billRepository.loadAll();
-        if (!billRepository.getWarnings().isEmpty()) {
-            throw new IOException("Invoice history contains malformed rows; repair it before reporting or export.");
-        }
         return List.copyOf(bills);
     }
 

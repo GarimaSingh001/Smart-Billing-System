@@ -1,8 +1,6 @@
 import exception.InvalidInputException;
 import exception.InsufficientStockException;
 import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import model.*;
@@ -82,15 +80,18 @@ public class BillingTest {
         expect("945.00", oldBill.getTotal());
         check(legacy.equals(oldBill.toCsv()), "Original invoice preserved");
         check(!row.contains("\n") && row.equals(Bill.fromCsv(row).toCsv()), "CSV round trip with special text");
-        Path directory = Files.createTempDirectory("billing-test-");
-        BillRepository repo = new BillRepository(directory.resolve("bills.xml").toString());
+        BillRepository repo = new TestBillRepository();
         repo.appendBill(bill);
         check(repo.getLastInvoiceNumber() == 8, "Persisted invoice counter");
+<<<<<<< HEAD
         expect("1050.00", repo.loadAll().get(0).getTotal());
         String invoices = Files.readString(repo.getFile());
         Files.writeString(repo.getFile(), invoices.replace("key=\"count\">1", "key=\"count\">2")
                 .replace("</properties>", "<entry key=\"1.snapshot\">bad row</entry></properties>"));
         check(repo.loadAll().size() == 1 && repo.getWarnings().size() == 1, "Malformed invoice skipped");
+=======
+        expect("945.00", repo.loadAll().get(0).getTotal());
+>>>>>>> 137b142 (Remove unused XML data repositories)
         BillingService restarted = new BillingService(products, repo.getLastInvoiceNumber());
         cart.addItem(milk, 1);
         Bill next = restarted.checkout(cart, "cashier", "C1", Payment.upi("a@b"));
@@ -119,10 +120,8 @@ public class BillingTest {
             }
         });
         check(overflow.getItems().get(0).getQuantity() == Integer.MAX_VALUE, "Quantity overflow rejected");
-        Path blockedFile = directory.resolve("blocked");
-        Files.writeString(blockedFile, "not a directory");
         BillingService failingSave = new BillingService(products, 20,
-                new BillRepository(blockedFile.resolve("bills.xml").toString()));
+                new TestBillRepository(true));
         Cart retry = new Cart(); retry.addItem(milk, 1);
         int beforeSave = milk.getQuantity();
         rejects(new Attempt() {
@@ -132,7 +131,7 @@ public class BillingTest {
             }
         });
         check(milk.getQuantity() == beforeSave && !retry.isEmpty(), "Save failure restores stock and keeps cart");
-        BillRepository savedRepo = new BillRepository(directory.resolve("checkout.xml").toString());
+        BillRepository savedRepo = new TestBillRepository();
         BillingService persistent = new BillingService(products, 0, savedRepo);
         Bill persisted = persistent.checkout(retry, "cashier", "C1", Payment.upi("a@b"));
         check(savedRepo.loadAll().get(0).toCsv().equals(persisted.toCsv()), "Checkout saves invoice before returning");
