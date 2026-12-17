@@ -8,7 +8,7 @@ import model.Cart;
 import model.Category;
 import model.InventoryMovement;
 import model.Product;
-import payment.CashPayment;
+import payment.Payment;
 import payment.Discount;
 import repository.BillRepository;
 import service.BillingService;
@@ -39,7 +39,7 @@ public final class InventoryMovementTest {
             BillingService billing = new BillingService(inventory, 0,
                     new BillRepository(directory.resolve("bills.xml").toString()));
             billing.checkout(cart, "cashier", "WALK-IN", Discount.fixed(BigDecimal.ZERO),
-                    new CashPayment(new BigDecimal("100")));
+                    Payment.cash(new BigDecimal("100")));
             InventoryMovement sale = only(inventory.getPendingMovements(), 1);
             check(sale.getMovementType().equals("SALE") && sale.getQuantityChange() == -2,
                     "successful sale records negative delta");
@@ -55,7 +55,7 @@ public final class InventoryMovementTest {
                     new BillRepository(blockedParent.resolve("bills.xml").toString()));
             try {
                 failingBilling.checkout(failedCart, "cashier", "WALK-IN", Discount.fixed(BigDecimal.ZERO),
-                        new CashPayment(new BigDecimal("100")));
+                        Payment.cash(new BigDecimal("100")));
                 throw new AssertionError("Failed invoice persistence succeeded");
             } catch (InvalidInputException expected) { }
             check(product.getQuantity() == 6, "failed invoice persistence restores stock");

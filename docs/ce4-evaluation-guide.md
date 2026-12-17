@@ -4,8 +4,8 @@ Evaluation window: 14-18 December 2026. Source: university circular CUIET/CSE/AC
 
 ## Scope and honest status
 
-Exactly two production classes were added to Member C: service.BillingSummary and service.InvoiceExporter. Member C now has 11 production types (including Payment and Discount interfaces). One new test class is test support, not a production feature.
-The nine retained types are CartItem, Cart, Bill, BillingService, Payment, CashPayment, UpiPayment, Discount and InsufficientStockException.
+Exactly two production classes were added to Member C: service.BillingSummary and service.InvoiceExporter. Member C now has 9 core production types (including the Discount interface). One new test class is test support, not a production feature.
+The seven retained types are CartItem, Cart, Bill, BillingService, Payment, Discount and InsufficientStockException.
 Discount.fixed and Discount.percentage return lambdas implementing Discount.apply. Both options remain available at checkout.
 ## JDBC update
 
@@ -69,7 +69,7 @@ The earlier lecture-31 limit is superseded for CE4: BillingSummary demonstrates 
 | Reliability/testing/quality | 4 | run-billing.ps1 and run-menu-smoke.ps1; invalid input, failed payment, overselling, save rollback, restart, exact totals, export errors |
 | GitHub/documentation/readiness | 4 | Source, README, this guide, test scripts, progress log and actual commits; no fabricated contributions |
 | Demonstration/explanation | 4 | Script below: sale, restart, report and export; expected numeric outputs |
-| Technical understanding/design | 4 | Encapsulation, Payment/Discount polymorphism, defensive Bill snapshots, collections, Repository<T>, exceptions, JDBC, streams and existing synchronized/thread code |
+| Technical understanding/design | 4 | Encapsulation, Payment factories and Discount polymorphism, defensive Bill snapshots, collections, Repository<T>, exceptions, JDBC, streams and existing synchronized/thread code |
 | Communication/individual understanding | 2 | Member C explains checkout order, decimal rounding, failures, streams and export choices in own words |
 
 ## Setup

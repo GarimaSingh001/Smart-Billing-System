@@ -15,10 +15,8 @@ import model.CartItem;
 import model.Customer;
 import model.Product;
 import model.User;
-import payment.CashPayment;
 import payment.Discount;
 import payment.Payment;
-import payment.UpiPayment;
 import service.AuditLog;
 import service.BillingService;
 import service.BillingSummary;
@@ -171,11 +169,8 @@ public class CashierMenu extends MenuHandler {
         }
         auditLog.record(currentUser.getUsername(), "Bill " + bill.getInvoiceNo() + " total " + bill.getTotal());
         InvoicePrinter.print(bill);
-        if (payment instanceof CashPayment) {
-            CashPayment cash = (CashPayment) payment;
-            if (cash.getChange().signum() > 0) {
-                System.out.println("Change to return: Rs " + cash.getChange().toPlainString());
-            }
+        if (payment.getChange().signum() > 0) {
+            System.out.println("Change to return: Rs " + payment.getChange().toPlainString());
         }
         cart.clear();
         return true;
@@ -258,9 +253,9 @@ public class CashierMenu extends MenuHandler {
     private Payment choosePayment() {
         System.out.println("Payment: 1) Cash  2) UPI");
         if (input.readInt("Option [1-2]: ", 1, 2) == 1) {
-            return new CashPayment(input.readMoney("Cash tendered (Rs): "));
+            return Payment.cash(input.readMoney("Cash tendered (Rs): "));
         }
-        return new UpiPayment(input.readNonBlank("UPI ID (example name@bank): "));
+        return Payment.upi(input.readNonBlank("UPI ID (example name@bank): "));
     }
 
     private void requireStock(Product product, int wanted) throws InsufficientStockException {

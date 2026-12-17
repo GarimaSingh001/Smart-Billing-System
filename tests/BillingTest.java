@@ -41,33 +41,33 @@ public class BillingTest {
         rejects(new Attempt() {
             @Override
             public void run() throws Exception {
-                service.checkout(new Cart(), "cashier", "WALK-IN", none(), new CashPayment(BigDecimal.TEN));
+                service.checkout(new Cart(), "cashier", "WALK-IN", none(), Payment.cash(BigDecimal.TEN));
             }
         });
         rejects(new Attempt() {
             @Override
             public void run() throws Exception {
-                service.checkout(cart, "cashier", "WALK-IN", none(), new CashPayment(BigDecimal.ONE));
+                service.checkout(cart, "cashier", "WALK-IN", none(), Payment.cash(BigDecimal.ONE));
             }
         });
         check(milk.getQuantity() == 10 && !cart.isEmpty(), "Failed cash preserves stock and cart");
         rejects(new Attempt() {
             @Override
             public void run() throws Exception {
-                service.checkout(cart, "cashier", "WALK-IN", none(), new UpiPayment("bad"));
+                service.checkout(cart, "cashier", "WALK-IN", none(), Payment.upi("bad"));
             }
         });
         cart.changeQuantity("P1", 11);
         rejects(new Attempt() {
             @Override
             public void run() throws Exception {
-                service.checkout(cart, "cashier", "WALK-IN", none(), new UpiPayment("a@b"));
+                service.checkout(cart, "cashier", "WALK-IN", none(), Payment.upi("a@b"));
             }
         });
         check(milk.getQuantity() == 10, "Oversell leaves stock unchanged");
         cart.changeQuantity("P1", 2);
         Bill bill = service.checkout(cart, "Cashier, One\nDesk", "WALK-IN",
-                Discount.percentage(new BigDecimal("10")), new CashPayment(new BigDecimal("1000")));
+                Discount.percentage(new BigDecimal("10")), Payment.cash(new BigDecimal("1000")));
         expect("945.00", bill.getTotal()); expect("45.00", bill.getTax());
         check(bill.getInvoiceNo().equals("SM-0008"), "Failures do not consume invoice numbers");
         check(milk.getQuantity() == 8 && cart.isEmpty(), "Successful stock deduction and cart clear");
@@ -88,7 +88,7 @@ public class BillingTest {
         check(repo.loadAll().size() == 1 && repo.getWarnings().size() == 1, "Malformed invoice skipped");
         BillingService restarted = new BillingService(products, repo.getLastInvoiceNumber());
         cart.addItem(milk, 1);
-        Bill next = restarted.checkout(cart, "cashier", "C1", none(), new UpiPayment("a@b"));
+        Bill next = restarted.checkout(cart, "cashier", "C1", none(), Payment.upi("a@b"));
         check(next.getInvoiceNo().equals("SM-0009"), "Invoice numbers continue after reload");
         Product soap = new Product("P2", "Soap", Category.PERSONAL_CARE, new BigDecimal("100"), 1, 0);
         products.add(soap);
@@ -98,12 +98,12 @@ public class BillingTest {
         rejects(new Attempt() {
             @Override
             public void run() throws Exception {
-                service.checkout(cart, "cashier", "C1", none(), new UpiPayment("a@b"));
+                service.checkout(cart, "cashier", "C1", none(), Payment.upi("a@b"));
             }
         });
         check(milk.getQuantity() == old && soap.getQuantity() == 1, "All lines checked before deduction");
         cart.changeQuantity("P2", 1); cart.removeItem("P1");
-        Bill free = service.checkout(cart, "cashier", "C1", Discount.fixed(new BigDecimal("500")), new CashPayment(BigDecimal.ZERO));
+        Bill free = service.checkout(cart, "cashier", "C1", Discount.fixed(new BigDecimal("500")), Payment.cash(BigDecimal.ZERO));
         expect("0.00", free.getTotal()); expect("0.00", free.getTax());
         check(soap.getQuantity() == 0, "Freshly added product available to checkout");
         Cart overflow = new Cart(); overflow.addItem(milk, Integer.MAX_VALUE);
@@ -123,13 +123,13 @@ public class BillingTest {
         rejects(new Attempt() {
             @Override
             public void run() throws Exception {
-                failingSave.checkout(retry, "cashier", "C1", none(), new UpiPayment("a@b"));
+                failingSave.checkout(retry, "cashier", "C1", none(), Payment.upi("a@b"));
             }
         });
         check(milk.getQuantity() == beforeSave && !retry.isEmpty(), "Save failure restores stock and keeps cart");
         BillRepository savedRepo = new BillRepository(directory.resolve("checkout.xml").toString());
         BillingService persistent = new BillingService(products, 0, savedRepo);
-        Bill persisted = persistent.checkout(retry, "cashier", "C1", none(), new UpiPayment("a@b"));
+        Bill persisted = persistent.checkout(retry, "cashier", "C1", none(), Payment.upi("a@b"));
         check(savedRepo.loadAll().get(0).toCsv().equals(persisted.toCsv()), "Checkout saves invoice before returning");
         util.Inventory inventory = new util.Inventory();
         BillingService sharedInventoryBilling = new BillingService(inventory, 0);
@@ -137,7 +137,7 @@ public class BillingTest {
         inventory.addProduct(addedLater);
         Cart sharedCart = new Cart();
         sharedCart.addItem(addedLater, 2);
-        Bill sharedBill = sharedInventoryBilling.checkout(sharedCart, "cashier", "C1", none(), new UpiPayment("a@b"));
+        Bill sharedBill = sharedInventoryBilling.checkout(sharedCart, "cashier", "C1", none(), Payment.upi("a@b"));
         expect("224.00", sharedBill.getTotal());
         check(inventory.findById("P3").getQuantity() == 3, "Live inventory includes products added after service creation");
         System.out.println("PASS: " + checks + " cart, billing, snapshot and persistence checks.");
