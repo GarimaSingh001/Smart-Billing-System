@@ -6,7 +6,7 @@ $pattern = '->|::|\.\s*(stream|parallelStream|codePoints)\s*\(|java\.util\.(func
 $findings = @()
 foreach ($file in (Get-ChildItem (Join-Path $project 'src'), (Join-Path $project 'tests') -Recurse -Filter '*.java')) {
     $allowed = @(
-        'BillingSummary.java', 'SalesReport.java', 'ProductCsvService.java',
+        'BillingSummary.java', 'PaymentBreakdown.java', 'SalesReport.java', 'ProductCsvService.java',
         'JdbcBillRepository.java', 'JdbcCatalog.java', 'BoundedMessageQueue.java',
         'ProducerConsumerDemo.java', 'FileStreamsDemo.java',
         'ProductCsvServiceTest.java', 'BoundedMessageQueueTest.java', 'InventoryMovementTest.java'

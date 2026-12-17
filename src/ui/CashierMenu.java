@@ -331,7 +331,7 @@ public class CashierMenu extends MenuHandler {
         System.out.println("Bills: " + summary.getCount());
         System.out.println("Total: " + summary.getTotal().toPlainString());
         System.out.println("Tax: " + summary.getTax().toPlainString());
-        System.out.println("Payment modes: " + String.join(", ", summary.getPaymentModes()));
+        System.out.println("Sales by payment mode: " + summary.getBreakdown().format());
     }
 
     private void exportInvoice() throws Exception {

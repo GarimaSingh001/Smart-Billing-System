@@ -28,6 +28,14 @@ public class Ce4BillingTest {
         Bill latest = new Bill("SM-0004", bill.getDateTime().plusMinutes(2), "cashier", "WALK-IN", lines,
                 bill.getSubtotal(), bill.getTax(), bill.getTotal(), "CASH");
         List<Bill> history = List.of(bill, other, newer, latest);
+        PaymentBreakdown payments = new BillingSummary(history, "cashier").getBreakdown();
+        check(payments.format().equals("CASH Rs. 210.00 | UPI Rs. 105.00"),
+                "Combine cash sales and exclude the other cashier");
+        check(payments.totalFor("CASH").add(payments.totalFor("UPI"))
+                .compareTo(new BillingSummary(history, "cashier").getTotal()) == 0, "Payment totals reconcile");
+        check(summary.getBreakdown().totalFor("UPI").signum() == 0, "Missing payment mode");
+        check(new BillingSummary(history, "nobody").getBreakdown().format().equals("No payments yet"),
+                "Empty payment breakdown");
         check(new BillingSummary(history, "cashier").getPaymentModes().equals(List.of("CASH", "UPI")),
                 "Unique payment modes");
         check(BillingSummary.recentBills(history, "cashier", 0, 1).equals(List.of(latest)),
