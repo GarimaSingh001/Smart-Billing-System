@@ -43,7 +43,6 @@ public final class InvoicePrinter {
         }
         sb.append(line).append('\n');
         sb.append(money("Subtotal", bill.getSubtotal()));
-        sb.append(money("Discount", bill.getDiscount().negate()));
         sb.append(money("Tax", bill.getTax()));
         sb.append(money("TOTAL", bill.getTotal()));
         sb.append(line).append('\n');

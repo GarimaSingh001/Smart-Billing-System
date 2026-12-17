@@ -11,7 +11,7 @@ try {
     else { $compiler = (Get-Command javac -ErrorAction Stop).Source; $runtime = (Get-Command java -ErrorAction Stop).Source }
     & $compiler --release 21 -d out/billing $sources $tests
     if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
-    foreach ($test in @('Ce4BillingTest', 'InventoryServiceTest', 'BillingTest', 'CartItemTest', 'RepositoryTest', 'DiscountTest', 'PaymentTest', 'InsufficientStockExceptionTest', 'test.RunAllTests', 'test.ProductPart1Test', 'test.InventoryPart2Test', 'test.ProductPart3Test', 'ProductCsvServiceTest', 'BoundedMessageQueueTest', 'InventoryMovementTest')) {
+    foreach ($test in @('Ce4BillingTest', 'InventoryServiceTest', 'BillingTest', 'CartItemTest', 'RepositoryTest', 'PaymentTest', 'InsufficientStockExceptionTest', 'test.RunAllTests', 'test.ProductPart1Test', 'test.InventoryPart2Test', 'test.ProductPart3Test', 'ProductCsvServiceTest', 'BoundedMessageQueueTest', 'InventoryMovementTest')) {
         & $runtime -cp out/billing $test
         if ($LASTEXITCODE -ne 0) { throw "Failed: $test" }
     }

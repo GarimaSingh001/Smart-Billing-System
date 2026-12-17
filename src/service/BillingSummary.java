@@ -12,7 +12,6 @@ import model.Bill;
 public final class BillingSummary {
     private final int count;
     private final BigDecimal total;
-    private final BigDecimal discount;
     private final BigDecimal tax;
     private final List<String> paymentModes;
 
@@ -27,7 +26,6 @@ public final class BillingSummary {
         count = selected.size();
         paymentModes = selected.stream().map(Bill::getPaymentMode).distinct().sorted().toList();
         total = selected.stream().map(Bill::getTotal).reduce(new BigDecimal("0.00"), BigDecimal::add);
-        discount = selected.stream().map(Bill::getDiscount).reduce(new BigDecimal("0.00"), BigDecimal::add);
         tax = selected.stream().map(Bill::getTax).reduce(new BigDecimal("0.00"), BigDecimal::add);
     }
 
@@ -45,6 +43,5 @@ public final class BillingSummary {
 
     public int getCount() { return count; }
     public BigDecimal getTotal() { return total; }
-    public BigDecimal getDiscount() { return discount; }
     public BigDecimal getTax() { return tax; }
 }

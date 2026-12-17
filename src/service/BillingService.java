@@ -13,7 +13,6 @@ import model.Bill;
 import model.Cart;
 import model.CartItem;
 import model.Product;
-import payment.Discount;
 import payment.Payment;
 
 /** Single-process checkout over the shared inventory products. */
@@ -70,10 +69,10 @@ public final class BillingService {
 
     /** Validates every line, builds the invoice, then accepts payment and reduces stock. */
     public synchronized Bill checkout(Cart cart, String cashierName, String customerId,
-                                     Discount discount, Payment payment)
+                                     Payment payment)
             throws InvalidInputException, InsufficientStockException {
-        if (cart == null || cart.isEmpty() || discount == null || payment == null) {
-            throw new InvalidInputException("A non-empty cart, discount and payment are required.");
+        if (cart == null || cart.isEmpty() || payment == null) {
+            throw new InvalidInputException("A non-empty cart and payment are required.");
         }
         if (lastInvoiceNumber == Integer.MAX_VALUE) {
             throw new InvalidInputException("Invoice number limit reached.");
@@ -92,17 +91,10 @@ public final class BillingService {
         try {
             BigDecimal subtotal = new BigDecimal("0.00");
             for (CartItem line : lines) { subtotal = subtotal.add(line.getLineAmount()); }
-            BigDecimal reduction = discount.apply(subtotal);
-            if (reduction == null || reduction.signum() < 0 || reduction.compareTo(subtotal) > 0) {
-                throw new IllegalArgumentException("Discount must be between zero and subtotal.");
-            }
-            reduction = reduction.setScale(2, RoundingMode.HALF_UP);
-            BigDecimal ratio = subtotal.signum() == 0 ? BigDecimal.ZERO
-                    : reduction.divide(subtotal, 16, RoundingMode.HALF_UP);
-            BigDecimal tax = calculateTax(lines, ratio);
+            BigDecimal tax = calculateTax(lines);
             bill = new Bill(String.format(java.util.Locale.ROOT, "SM-%04d", lastInvoiceNumber + 1),
-                    LocalDateTime.now(), cashierName, customerId, lines, subtotal, reduction,
-                    tax, subtotal.subtract(reduction).add(tax), payment.getMode());
+                    LocalDateTime.now(), cashierName, customerId, lines, subtotal,
+                    tax, subtotal.add(tax), payment.getMode());
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new InvalidInputException("Cannot build invoice: " + e.getMessage());
         }
@@ -140,17 +132,13 @@ public final class BillingService {
         }
         throw new InvalidInputException("Product no longer exists: " + id);
     }
-    /** Accepts a discount fraction (0.10 means 10%) and rounds the summed tax once. */
-    public static BigDecimal calculateTax(List<CartItem> items, BigDecimal discountRatio) {
-        if (items == null || discountRatio == null || discountRatio.signum() < 0
-                || discountRatio.compareTo(BigDecimal.ONE) > 0) {
-            throw new IllegalArgumentException("Discount ratio must be between 0 and 1.");
-        }
+    /** Apply each category rate to its full line amount and round the sum once. */
+    public static BigDecimal calculateTax(List<CartItem> items) {
+        if (items == null) { throw new IllegalArgumentException("Missing cart lines."); }
         BigDecimal tax = BigDecimal.ZERO;
         for (CartItem item : items) {
             if (item == null) { throw new IllegalArgumentException("Missing cart line."); }
-            BigDecimal discounted = item.getLineAmount().multiply(BigDecimal.ONE.subtract(discountRatio));
-            tax = tax.add(discounted.multiply(item.getProduct().getCategory()
+            tax = tax.add(item.getLineAmount().multiply(item.getProduct().getCategory()
                     .getDefaultTaxRate()).movePointLeft(2));
         }
         return tax.setScale(2, RoundingMode.HALF_UP);

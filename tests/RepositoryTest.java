@@ -98,10 +98,10 @@ public class RepositoryTest {
         Product rice = new Product("P1", "Rice", Category.GROCERY, new BigDecimal("500.00"), 10, 5);
         Product oil = new Product("P2", "Oil", Category.GROCERY, new BigDecimal("150.00"), 10, 5);
         Bill b1 = new Bill("SM-0001", LocalDateTime.of(2026, 11, 20, 10, 30), "cashier", "WALK-IN",
-                List.of(new CartItem(rice, 2)), new BigDecimal("1000.00"), new BigDecimal("100.00"),
-                new BigDecimal("45.00"), new BigDecimal("945.00"), "CASH");
+                List.of(new CartItem(rice, 2)), new BigDecimal("1000.00"),
+                new BigDecimal("45.00"), new BigDecimal("1045.00"), "CASH");
         Bill b2 = new Bill("SM-0002", LocalDateTime.of(2026, 11, 21, 11, 0), "cashier", "C001",
-                List.of(new CartItem(oil, 2), new CartItem(rice, 1)), new BigDecimal("800.00"), new BigDecimal("0.00"),
+                List.of(new CartItem(oil, 2), new CartItem(rice, 1)), new BigDecimal("800.00"),
                 new BigDecimal("40.00"), new BigDecimal("840.00"), "UPI");
         repo.appendBill(b1);
         repo.appendBill(b2);
@@ -112,8 +112,8 @@ public class RepositoryTest {
         SalesReport report = new SalesReport(back);
         BigDecimal expected = b1.getTotal().add(b2.getTotal());
         check("report: bill count 2", report.getBillCount() == 2);
-        check("report: total equals sum of saved bills (1785.00)",
-                report.getTotalSales().compareTo(expected) == 0 && report.getTotalSales().toPlainString().equals("1785.00"));
+        check("report: total equals sum of saved bills (1885.00)",
+                report.getTotalSales().compareTo(expected) == 0 && report.getTotalSales().toPlainString().equals("1885.00"));
         check("report: best seller is Rice with 3 units", report.getBestSellingProducts(1).get(0).getKey().equals("Rice")
                 && report.getBestSellingProducts(1).get(0).getValue() == 3);
         check("report: two days of sales", report.getSalesPerDay().size() == 2);

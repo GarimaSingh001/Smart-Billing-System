@@ -14,19 +14,19 @@ $runDirectory = Join-Path $temporaryRoot ('supermart-menu-' + [Guid]::NewGuid().
 New-Item -ItemType Directory -Path $runDirectory -Force | Out-Null
 Push-Location $runDirectory
 try {
-    $cashier = @('1','cashier','cash123','1','1','P005','2','4','','2','10','1','200','4','2')
+    $cashier = @('1','cashier','cash123','1','1','P005','2','4','','1','200','4','2')
     $sale = (($cashier -join "`n") | & java @launch 2>&1) -join "`n"
-    if ($LASTEXITCODE -ne 0 -or $sale.Contains('[ERROR]') -or !$sale.Contains('124.74') -or !$sale.Contains('75.26')) {
+    if ($LASTEXITCODE -ne 0 -or $sale.Contains('[ERROR]') -or !$sale.Contains('138.60') -or !$sale.Contains('61.40')) {
         throw "Cashier sale failed:`n$sale"
     }
     if (!$sale.Contains('Storage: JDBC (MySQL)') -or (Test-Path -LiteralPath 'data')) {
         throw 'Expected MySQL checkout without local catalog or invoice files.'
     }
-    Write-Output 'PASS: cashier login, percentage discount, change, invoice save and persisted stock.'
+    Write-Output 'PASS: cashier login, full-price tax, change, invoice save and persisted stock.'
 
     $history = @('1','cashier','cash123','3','SM-0001','2','1','P005','5','6','sm-0001, SM-0001','4','2')
     $restart = (($history -join "`n") | & java @launch 2>&1) -join "`n"
-    if ($LASTEXITCODE -ne 0 -or $restart.Contains('[ERROR]') -or !$restart.Contains('SM-0001') -or !$restart.Contains('124.74')) {
+    if ($LASTEXITCODE -ne 0 -or $restart.Contains('[ERROR]') -or !$restart.Contains('SM-0001') -or !$restart.Contains('138.60')) {
         throw "Restart invoice lookup failed:`n$restart"
     }
     if ($restart -notmatch '(?m)P005[^\r\n]*\b58\b') {
@@ -38,13 +38,13 @@ try {
     Write-Output 'PASS: a new application process reloads and prints the saved invoice.'
 
     $admin = @('1','admin','admin123','1','1','P999','Test Milk','2','10','3','2',
-        '4','P999','12.50','2','6','2','2','1','P999','3','3','P999','5','4',
-        '1','5','P999','y','6','3','5','2')
+        '4','P999','12.50','2','9','2','2','1','P999','3','3','P999','5','4',
+        '1','5','P999','y','9','3','5','2')
     $management = (($admin -join "`n") | & java @launch 2>&1) -join "`n"
-    if ($LASTEXITCODE -ne 0 -or $management.Contains('[ERROR]') -or !$management.Contains('P999') -or !$management.Contains('124.74')) {
+    if ($LASTEXITCODE -ne 0 -or $management.Contains('[ERROR]') -or !$management.Contains('P999') -or !$management.Contains('138.60')) {
         throw "Admin flow failed:`n$management"
     }
-    $adminRestart = @('1','admin','admin123','1','2','1','6','5','2')
+    $adminRestart = @('1','admin','admin123','1','2','1','9','5','2')
     $catalog = (($adminRestart -join "`n") | & java @launch 2>&1) -join "`n"
     if ($LASTEXITCODE -ne 0 -or $catalog.Contains('[ERROR]') -or !$catalog.Contains('P005') -or
             $catalog.Contains('P999') -or (Test-Path -LiteralPath 'data')) {

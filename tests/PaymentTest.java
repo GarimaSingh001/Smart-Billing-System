@@ -19,7 +19,7 @@ public class PaymentTest {
         money("0.00", cash.getChange());
         check(!method.pay(null), "Null total rejected");
         check(!method.pay(new BigDecimal("-0.001")), "Negative total rejected before rounding");
-        check(method.pay(BigDecimal.ZERO), "Fully discounted zero total accepted");
+        check(method.pay(BigDecimal.ZERO), "Zero total accepted");
         money("1000.00", cash.getChange());
         check(!method.pay(null), "Failed attempt after success");
         money("0.00", cash.getChange());

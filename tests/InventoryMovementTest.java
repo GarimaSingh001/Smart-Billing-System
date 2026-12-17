@@ -9,7 +9,6 @@ import model.Category;
 import model.InventoryMovement;
 import model.Product;
 import payment.Payment;
-import payment.Discount;
 import repository.BillRepository;
 import service.BillingService;
 import service.InventoryService;
@@ -38,7 +37,7 @@ public final class InventoryMovementTest {
             cart.addItem(product, 2);
             BillingService billing = new BillingService(inventory, 0,
                     new BillRepository(directory.resolve("bills.xml").toString()));
-            billing.checkout(cart, "cashier", "WALK-IN", Discount.fixed(BigDecimal.ZERO),
+            billing.checkout(cart, "cashier", "WALK-IN",
                     Payment.cash(new BigDecimal("100")));
             InventoryMovement sale = only(inventory.getPendingMovements(), 1);
             check(sale.getMovementType().equals("SALE") && sale.getQuantityChange() == -2,
@@ -54,7 +53,7 @@ public final class InventoryMovementTest {
             BillingService failingBilling = new BillingService(inventory, 1,
                     new BillRepository(blockedParent.resolve("bills.xml").toString()));
             try {
-                failingBilling.checkout(failedCart, "cashier", "WALK-IN", Discount.fixed(BigDecimal.ZERO),
+                failingBilling.checkout(failedCart, "cashier", "WALK-IN",
                         Payment.cash(new BigDecimal("100")));
                 throw new AssertionError("Failed invoice persistence succeeded");
             } catch (InvalidInputException expected) { }

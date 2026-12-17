@@ -17,15 +17,23 @@ public final class Bill {
     private final String customerId;
     private final List<CartItem> items;
     private final BigDecimal subtotal;
-    private final BigDecimal discount;
+    private final String originalRow;
     private final BigDecimal tax;
     private final BigDecimal total;
     private final String paymentMode;
 
     /** Creates an invoice snapshot and verifies its line subtotal and final total. */
     public Bill(String invoiceNo, LocalDateTime dateTime, String cashierName, String customerId,
-                List<CartItem> items, BigDecimal subtotal, BigDecimal discount,
+                List<CartItem> items, BigDecimal subtotal,
                 BigDecimal tax, BigDecimal total, String paymentMode) {
+        this(invoiceNo, dateTime, cashierName, customerId, items, subtotal, tax, total, paymentMode, null);
+    }
+
+    // Preserve historical v1 totals and the original row when re-saving old invoices.
+    private Bill(String invoiceNo, LocalDateTime dateTime, String cashierName, String customerId,
+                 List<CartItem> items, BigDecimal subtotal, BigDecimal tax, BigDecimal total,
+                 String paymentMode, String originalRow) {
+        this.originalRow = originalRow;
         this.invoiceNo = required(invoiceNo);
         this.dateTime = java.util.Objects.requireNonNull(dateTime, "Missing invoice date");
         this.cashierName = required(cashierName);
@@ -34,15 +42,21 @@ public final class Bill {
         if (items == null || items.isEmpty()) { throw new IllegalArgumentException("Invoice needs items."); }
         this.items = copy(items);
         this.subtotal = money(subtotal);
-        this.discount = money(discount);
         this.tax = money(tax);
         this.total = money(total);
         BigDecimal lines = BigDecimal.ZERO;
         for (CartItem item : this.items) {
             lines = lines.add(item.getLineAmount());
         }
-        if (lines.compareTo(this.subtotal) != 0 || this.discount.compareTo(this.subtotal) > 0
-                || this.subtotal.subtract(this.discount).add(this.tax).compareTo(this.total) != 0) {
+        BigDecimal expected = this.subtotal.add(this.tax);
+        if (originalRow != null) {
+            BigDecimal adjustment = money(new BigDecimal(originalRow.split(",", -1)[6]));
+            if (adjustment.compareTo(this.subtotal) > 0) {
+                throw new IllegalArgumentException("Invalid historical invoice.");
+            }
+            expected = expected.subtract(adjustment);
+        }
+        if (lines.compareTo(this.subtotal) != 0 || expected.compareTo(this.total) != 0) {
             throw new IllegalArgumentException("Invoice totals do not match its items.");
         }
     }
@@ -59,8 +73,6 @@ public final class Bill {
     public List<CartItem> getItems() { return copy(items); }
     /** Returns the subtotal. */
     public BigDecimal getSubtotal() { return subtotal; }
-    /** Returns the discount amount. */
-    public BigDecimal getDiscount() { return discount; }
     /** Returns the tax amount. */
     public BigDecimal getTax() { return tax; }
     /** Returns the total payable. */
@@ -70,12 +82,13 @@ public final class Bill {
 
     /** Serializes a versioned CSV row with Base64 UTF-8 text and item fields. */
     public String toCsv() {
+        if (originalRow != null) { return originalRow; }
         List<String> lines = new ArrayList<>();
         for (CartItem item : items) {
             lines.add(encode(item.getProduct().toCsv()) + ":" + item.getQuantity());
         }
-        return String.join(",", "v1", encode(invoiceNo), dateTime.toString(), encode(cashierName),
-                encode(customerId), subtotal.toPlainString(), discount.toPlainString(),
+        return String.join(",", "v2", encode(invoiceNo), dateTime.toString(), encode(cashierName),
+                encode(customerId), subtotal.toPlainString(),
                 tax.toPlainString(), total.toPlainString(), encode(paymentMode), String.join(";", lines));
     }
 
@@ -83,12 +96,13 @@ public final class Bill {
     public static Bill fromCsv(String line) {
         if (line == null) { throw new IllegalArgumentException("Missing invoice row."); }
         String[] fields = line.split(",", -1);
-        if (fields.length != 11 || !fields[0].equals("v1")) {
+        boolean legacy = fields.length == 11 && fields[0].equals("v1");
+        if (!legacy && (fields.length != 10 || !fields[0].equals("v2"))) {
             throw new IllegalArgumentException("Unsupported invoice CSV format.");
         }
         List<CartItem> items = new ArrayList<>();
         try {
-            for (String value : fields[10].split(";", -1)) {
+            for (String value : fields[fields.length - 1].split(";", -1)) {
                 String[] parts = value.split(":", -1);
                 if (parts.length != 2) { throw new IllegalArgumentException("Invalid invoice item."); }
                 items.add(new CartItem(Product.fromCsv(decode(parts[0])), Integer.parseInt(parts[1])));
@@ -96,9 +110,10 @@ public final class Bill {
         } catch (InvalidInputException e) {
             throw new IllegalArgumentException("Invalid invoice quantity.", e);
         }
+        int taxIndex = legacy ? 7 : 6;
         return new Bill(decode(fields[1]), LocalDateTime.parse(fields[2]), decode(fields[3]),
-                decode(fields[4]), items, new BigDecimal(fields[5]), new BigDecimal(fields[6]),
-                new BigDecimal(fields[7]), new BigDecimal(fields[8]), decode(fields[9]));
+                decode(fields[4]), items, new BigDecimal(fields[5]), new BigDecimal(fields[taxIndex]),
+                new BigDecimal(fields[taxIndex + 1]), decode(fields[taxIndex + 2]), legacy ? line : null);
     }
 
     private static List<CartItem> copy(List<CartItem> source) {

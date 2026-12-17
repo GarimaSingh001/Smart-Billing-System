@@ -4,9 +4,9 @@ Evaluation window: 14-18 December 2026. Source: university circular CUIET/CSE/AC
 
 ## Scope and honest status
 
-Exactly two production classes were added to Member C: service.BillingSummary and service.InvoiceExporter. Member C now has 9 core production types (including the Discount interface). One new test class is test support, not a production feature.
-The seven retained types are CartItem, Cart, Bill, BillingService, Payment, Discount and InsufficientStockException.
-Discount.fixed and Discount.percentage return lambdas implementing Discount.apply. Both options remain available at checkout.
+Exactly two production classes were added to Member C: service.BillingSummary and service.InvoiceExporter. Member C now has 8 core production classes. One new test class is test support, not a production feature.
+The six retained types are CartItem, Cart, Bill, BillingService, Payment and InsufficientStockException.
+Checkout adds category tax to full item prices. New invoices use v2 snapshots. Historical v1 snapshots retain their original totals.
 ## JDBC update
 
 Run setup-mysql.ps1 once to create the local MySQL database and invoice and catalog tables,
@@ -65,11 +65,11 @@ The earlier lecture-31 limit is superseded for CE4: BillingSummary demonstrates 
 
 | Criterion | Marks | Evidence and demonstration |
 |---|---:|---|
-| Functional completeness/integration | 7 | Main login, product CRUD, cart/discount/payment, stock update, saved invoice, reports; new summary/export wired to CashierMenu |
+| Functional completeness/integration | 7 | Main login, product CRUD, cart/payment, stock update, saved invoice, reports; new summary/export wired to CashierMenu |
 | Reliability/testing/quality | 4 | run-billing.ps1 and run-menu-smoke.ps1; invalid input, failed payment, overselling, save rollback, restart, exact totals, export errors |
 | GitHub/documentation/readiness | 4 | Source, README, this guide, test scripts, progress log and actual commits; no fabricated contributions |
 | Demonstration/explanation | 4 | Script below: sale, restart, report and export; expected numeric outputs |
-| Technical understanding/design | 4 | Encapsulation, Payment factories and Discount polymorphism, defensive Bill snapshots, collections, Repository<T>, exceptions, JDBC, streams and existing synchronized/thread code |
+| Technical understanding/design | 4 | Encapsulation, Payment factories and JDBC polymorphism, defensive Bill snapshots, collections, Repository<T>, exceptions, JDBC, streams and existing synchronized/thread code |
 | Communication/individual understanding | 2 | Member C explains checkout order, decimal rounding, failures, streams and export choices in own words |
 
 ## Setup
@@ -83,8 +83,8 @@ Tests: .\tests\run-billing.ps1 then .\tests\run-menu-smoke.ps1 with the JDK bin 
 
 1. Start Main. Login option 1, username cashier, password cash123.
 2. Create New Bill 1; Add item 1; product P005; quantity 2.
-3. Checkout 4; blank customer phone; percentage discount 2; percentage 10; cash payment 1; tender 200.
-4. With sample price 66 and sample dairy tax 5%, subtotal is 132.00, discount 13.20, tax 5.94, total 124.74, change 75.26. Stock decreases by 2. Record the displayed invoice number.
+3. Checkout 4; blank customer phone; cash payment 1; tender 200.
+4. With sample price 66 and sample dairy tax 5%, subtotal is 132.00, tax 6.60, total 138.60, change 61.40. Stock decreases by 2. Record the displayed invoice number.
 5. Cashier option 5 shows MY SALES SUMMARY for all saved invoices belonging to this cashier. It includes earlier sales, so totals may exceed this single example.
 6. Cashier option 6 accepts one or more invoice numbers separated by spaces or commas. Each matching invoice is written to exports/<invoice>.txt. Repeating an ID in the same request produces one export. An existing file is preserved and reported as an error.
 7. Logout 4 then exit 2. Restart, log in, choose 3 and enter the invoice number to prove persistence. Type next when older pages are available.
@@ -121,7 +121,7 @@ Explain the guarded conditions: `put()` waits in a `while` loop while full; `tak
 
 Main loads repositories -> shared Inventory and services -> role-specific menu.
 CashierMenu -> Cart -> BillingService -> Payment -> BillRepository.
-BillingService checks all stock, calculates subtotal/discount/tax, constructs a snapshot, accepts payment, deducts stock and saves the invoice. A save failure restores in-memory stock. Only success clears the cart and advances the invoice counter.
+BillingService checks all stock, calculates subtotal/tax, constructs a snapshot, accepts payment, deducts stock and saves the invoice. A save failure restores in-memory stock. Only success clears the cart and advances the invoice counter.
 CashierMenu -> BillingService.loadInvoiceHistory -> BillingSummary -> read-only totals and paged results.
 CashierMenu -> own saved invoice -> InvoiceExporter -> existing InvoicePrinter.format -> UTF-8 text file.
 MySQL tables: products contain ID/name/category/price/quantity/reorder level and optional expiry; users contain role and hashed credentials; customers contain identifying/contact fields; bills contain versioned totals and encoded item snapshots in MySQL. The setup initializes the MySQL schema.
@@ -133,7 +133,7 @@ InvoiceExporter: tokenize batch ID input using StreamTokenizer over a StringRead
 
 ## Test evidence (8 December 2026)
 
-Full source compilation and all tests in run-billing.ps1 passed. Ce4BillingTest checks cashier isolation, empty totals, exact tax/discount/total, blank cashier rejection, exported contents, duplicate rejection, filename validation and invalid-directory errors.
+Full source compilation and all tests in run-billing.ps1 passed. Ce4BillingTest checks cashier isolation, empty totals, exact tax/total, blank cashier rejection, exported contents, duplicate rejection, filename validation and invalid-directory errors.
 Full process smoke checks passed: cashier sale/change/invoice/stock; restart invoice lookup; CE4 summary/export menu; admin add/update/low-stock/restock/availability/delete/report.
 Tests are evidence of exercised cases, not a guarantee of every possible input or a promised grade.
 

@@ -66,7 +66,7 @@ the update uses a prepared SQL statement and preserves linked invoice IDs.
 ## Working features
 
 Login/roles, account management, product CRUD/search/sort, stock receipt/low-stock reporting,
-cart editing, percentage/fixed discounts, exact decimal billing, cash/simulated UPI,
+cart editing, exact decimal billing, cash/simulated UPI,
 saved invoices, restart persistence and sales reports.
 CE4 adds two Member C classes: BillingSummary (stream-based totals and paged
 cashier history) and InvoiceExporter (individual or batch UTF-8 exports).
@@ -75,7 +75,7 @@ when more than ten are saved, or enter multiple invoice IDs in option 6.
 SessionMonitor uses timed wait and notifyAll to react to activity and logout.
 Member C owns invoice storage and checkout. The shared JDBC catalog stores
 product, user and customer records. The Admin report reads invoices through BillingService.
-Member C has 9 core production types; teammates' classes are retained.
+Member C has 8 core production types; teammates' classes are retained.
 
 ## Tests
 
@@ -95,10 +95,10 @@ streams, JDBC and file handling.
 
 ## Structure and ownership
 
-src/model: models; src/service: business logic; src/payment: payment/discount contracts;
+src/model: models; src/service: business logic; src/payment: payment handling;
 src/repository: MySQL invoice and catalog persistence; src/ui: menus; src/util: shared helpers; tests: integration checks.
 A: users/security/menus. B: products/inventory. C: cart/billing/payments. D: customers/storage/reports.
-The original inventory service integration is shared work, not part of C's 9 core types.
+The original inventory service integration is shared work, not part of C's 8 core types.
 
 Business records live in MySQL. Exports go to exports/ and are not committed.
 

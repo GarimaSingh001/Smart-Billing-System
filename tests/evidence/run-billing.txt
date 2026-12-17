@@ -1,7 +1,7 @@
 PASS: source policy; CE4 report streams, monitor signaling and JDBC allowed, earlier modules retain lecture 1-31 style.
 PASS: CE4 summary, filtering, validation, export and failure checks.
 PASS: 31 product and inventory service checks.
-PASS: 35 cart, billing, snapshot and persistence checks.
+PASS: 38 cart, billing, snapshot and persistence checks.
 19.99 x 3 = 59.97
 PASS: totals, rounding, updates and invalid inputs verified.
 PASS  products: save then reload gives same count
@@ -15,7 +15,7 @@ PASS  malformed: two warnings recorded
 PASS  bills: two bills reloaded
 PASS  bills: last invoice number is 2
 PASS  report: bill count 2
-PASS  report: total equals sum of saved bills (1785.00)
+PASS  report: total equals sum of saved bills (1885.00)
 PASS  report: best seller is Rice with 3 units
 PASS  report: two days of sales
 PASS  report: low stock finds nothing here
@@ -34,9 +34,8 @@ Product                 Qty      Price      Amount
 Rice                      2     500.00     1000.00
 ----------------------------------------------------
 Subtotal                                     1000.00
-Discount                                     -100.00
 Tax                                            45.00
-TOTAL                                         945.00
+TOTAL                                        1045.00
 ----------------------------------------------------
 Payment mode: CASH
           Thank you for shopping with us!
@@ -47,9 +46,6 @@ PASS  customer: duplicate phone rejected
 PASS  customer: bad phone rejected
 
 Passed: 19  Failed: 0
-10% discount on 1000.00 = 100.00
-Fixed discount of 50.00 on 20.00 = 20.00
-PASS: 22 discount checks.
 Cash: 1000.00 tendered for 945.00 gives 55.00 change.
 UPI: simulated validation only; no money transferred.
 PASS: 32 payment checks.

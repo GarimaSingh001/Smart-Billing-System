@@ -12,22 +12,21 @@ public class Ce4BillingTest {
         Product product = new Product("T1", "Milk", Category.DAIRY, new BigDecimal("100"), 5, 1);
         List<CartItem> lines = List.of(new CartItem(product, 1));
         Bill bill = new Bill("SM-0001", LocalDateTime.of(2026,12,8,10,0), "cashier", "WALK-IN",
-                lines, new BigDecimal("100"), new BigDecimal("10"), new BigDecimal("4.50"), new BigDecimal("94.50"), "CASH");
+                lines, new BigDecimal("100"), new BigDecimal("5.00"), new BigDecimal("105.00"), "CASH");
         Bill other = new Bill("SM-0002", bill.getDateTime(), "other", "WALK-IN", lines,
-                bill.getSubtotal(), bill.getDiscount(), bill.getTax(), bill.getTotal(), "CASH");
+                bill.getSubtotal(), bill.getTax(), bill.getTotal(), "CASH");
         BillingSummary summary = new BillingSummary(List.of(bill, other), " CASHIER ");
         check(summary.getCount() == 1, "Cashier isolation");
-        check(summary.getTotal().toPlainString().equals("94.50"), "Exact total");
-        check(summary.getTax().toPlainString().equals("4.50"), "Tax total");
-        check(summary.getDiscount().toPlainString().equals("10.00"), "Discount total");
+        check(summary.getTotal().toPlainString().equals("105.00"), "Exact total");
+        check(summary.getTax().toPlainString().equals("5.00"), "Tax total");
         check(new BillingSummary(List.of(bill), "nobody").getTotal().toPlainString().equals("0.00"), "Empty total");
         check(new BillingSummary(List.of(bill, other), "other").getCount() == 1, "Other cashier");
         try { new BillingSummary(List.of(), " "); throw new AssertionError("Blank cashier accepted"); }
         catch (IllegalArgumentException expected) { }
         Bill newer = new Bill("SM-0003", bill.getDateTime().plusMinutes(1), "cashier", "WALK-IN", lines,
-                bill.getSubtotal(), bill.getDiscount(), bill.getTax(), bill.getTotal(), "UPI");
+                bill.getSubtotal(), bill.getTax(), bill.getTotal(), "UPI");
         Bill latest = new Bill("SM-0004", bill.getDateTime().plusMinutes(2), "cashier", "WALK-IN", lines,
-                bill.getSubtotal(), bill.getDiscount(), bill.getTax(), bill.getTotal(), "CASH");
+                bill.getSubtotal(), bill.getTax(), bill.getTotal(), "CASH");
         List<Bill> history = List.of(bill, other, newer, latest);
         check(new BillingSummary(history, "cashier").getPaymentModes().equals(List.of("CASH", "UPI")),
                 "Unique payment modes");
@@ -45,13 +44,13 @@ public class Ce4BillingTest {
             InvoiceExporter exporter = new InvoiceExporter(folder);
             exported = exporter.export(bill);
             String text = Files.readString(exported);
-            check(text.contains("SM-0001") && text.contains("94.50"), "Export contents");
+            check(text.contains("SM-0001") && text.contains("105.00"), "Export contents");
             check(text.equals(ui.InvoicePrinter.format(bill)), "Console/export agreement");
             try { exporter.export(bill); throw new AssertionError("Overwritten export"); }
             catch (FileAlreadyExistsException expected) { }
             check(Files.readString(exported).equals(text), "Existing export preserved");
             Bill invalid = new Bill("../escape", bill.getDateTime(), "cashier", "WALK-IN", lines,
-                    bill.getSubtotal(), bill.getDiscount(), bill.getTax(), bill.getTotal(), "CASH");
+                    bill.getSubtotal(), bill.getTax(), bill.getTotal(), "CASH");
             try { exporter.export(invalid); throw new AssertionError("Unsafe filename accepted"); }
             catch (IllegalArgumentException expected) { }
             try { new InvoiceExporter(exported).export(other); throw new AssertionError("Invalid directory accepted"); }

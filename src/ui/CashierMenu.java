@@ -3,7 +3,6 @@ package ui;
 import exception.InsufficientStockException;
 import exception.InvalidInputException;
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -15,7 +14,6 @@ import model.CartItem;
 import model.Customer;
 import model.Product;
 import model.User;
-import payment.Discount;
 import payment.Payment;
 import service.AuditLog;
 import service.BillingService;
@@ -31,7 +29,7 @@ import util.SessionMonitor;
 public class CashierMenu extends MenuHandler {
 
     private static final String[][] MAIN_OPTIONS = {
-        {"Create New Bill", "Scan items, discount, payment, invoice"},
+        {"Create New Bill", "Scan items, payment, invoice"},
         {"Search Product", "By ID or by name"},
         {"View Recent Bills", "Your invoices, newest first"},
         {"Logout", "Return to login"},
@@ -43,7 +41,7 @@ public class CashierMenu extends MenuHandler {
         {"Add item", "Product ID and quantity"},
         {"Change quantity", "Edit a line in the cart"},
         {"Remove item", "Delete a line from the cart"},
-        {"Checkout", "Discount, payment and invoice"},
+        {"Checkout", "Payment and invoice"},
         {"Cancel bill", "Discard this cart"}
     };
     private static final int RECENT_BILL_COUNT = 10;
@@ -157,12 +155,9 @@ public class CashierMenu extends MenuHandler {
             throw new InvalidInputException("Cannot check out an empty cart.");
         }
         String customerId = chooseCustomer();
-        Customer customer = CustomerService.WALK_IN_ID.equals(customerId)
-                ? null : customerService.findById(customerId);
-        Discount discount = chooseDiscount(customer);
         Payment payment = choosePayment();
 
-        Bill bill = billingService.checkout(cart, currentUser.getUsername(), customerId, discount, payment);
+        Bill bill = billingService.checkout(cart, currentUser.getUsername(), customerId, payment);
         // BillingService saves the invoice before returning a successful checkout.
         if (!CustomerService.WALK_IN_ID.equals(customerId)) {
             customerService.linkBill(customerId, bill.getInvoiceNo());
@@ -230,24 +225,6 @@ public class CashierMenu extends MenuHandler {
         customerService.replaceCustomer(updated);
         auditLog.record(currentUser.getUsername(), "Customer updated: " + updated.getCustomerId());
         success("Customer details updated in MySQL.");
-    }
-
-    private Discount chooseDiscount(Customer customer) {
-        System.out.println("Discount: 1) None  2) Percentage  3) Fixed amount");
-        boolean rewardAvailable = customer != null && customer.earnsRewardOnNextPurchase();
-        if (rewardAvailable) {
-            System.out.println("  4) Loyalty reward - 10% off (every fifth purchase)");
-        }
-        int option = input.readInt("Option [1-" + (rewardAvailable ? 4 : 3) + "]: ",
-                1, rewardAvailable ? 4 : 3);
-        switch (option) {
-            case 2: return Discount.percentage(input.readMoney("Discount percent: "));
-            case 3: return Discount.fixed(input.readMoney("Discount amount (Rs): "));
-            case 4:
-                success("Loyalty reward selected: 10% off this purchase.");
-                return Discount.percentage(new BigDecimal("10"));
-            default: return Discount.fixed(BigDecimal.ZERO.setScale(2));
-        }
     }
 
     private Payment choosePayment() {
@@ -353,7 +330,6 @@ public class CashierMenu extends MenuHandler {
         System.out.println("MY SALES SUMMARY (all saved invoices)");
         System.out.println("Bills: " + summary.getCount());
         System.out.println("Total: " + summary.getTotal().toPlainString());
-        System.out.println("Discount: " + summary.getDiscount().toPlainString());
         System.out.println("Tax: " + summary.getTax().toPlainString());
         System.out.println("Payment modes: " + String.join(", ", summary.getPaymentModes()));
     }
