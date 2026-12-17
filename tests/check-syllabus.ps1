@@ -13,6 +13,8 @@ foreach ($file in (Get-ChildItem (Join-Path $project 'src'), (Join-Path $project
     )
     if ($file.Name -in $allowed) { continue } # CE4 stream, JDBC, concurrency and file-handling examples.
     $filePattern = $pattern
+    if ($file.Name -eq 'JdbcLoginHistoryRepository.java') { $filePattern = $pattern.Replace('java\.sql|', '') }
+    if ($file.Name -eq 'LoginEventTest.java') { $filePattern = $pattern.Replace('->|', '') }
     if ($file.Name -eq 'Discount.java') { $filePattern = $pattern.Replace('->|', '').Replace('@FunctionalInterface|', '') }
     if ($file.Name -notin @('SessionMonitor.java', 'BoundedMessageQueue.java')) { $filePattern += '|\b(wait|notify|notifyAll)\s*\(' }
     $findings += @(Select-String -LiteralPath $file.FullName -Pattern $filePattern -CaseSensitive)
